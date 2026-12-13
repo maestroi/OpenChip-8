@@ -165,9 +165,10 @@ fn render(
                 (false, false) => ' ',
             });
         }
+        s.push('\r'); // reset the column: raw mode has no ONLCR, bare '\n' drifts right
         s.push('\n');
     }
-    s.push_str(&format!("\r\n{name}  |  Esc or q to quit\x1b[K\n"));
+    s.push_str(&format!("\r\n{name}  |  Esc or q to quit\x1b[K\r\n"));
     write!(out, "{s}").map_err(|e| e.to_string())?;
     out.flush().map_err(|e| e.to_string())
 }
