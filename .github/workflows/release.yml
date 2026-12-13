@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: linux x86_64 binary + GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag must match the version in chip8-cli/Cargo.toml
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          manifest="$(sed -n 's/^version = "\([^"]*\)".*/\1/p' chip8-cli/Cargo.toml | head -n1)"
+          echo "tag version: '$tag' / manifest version: '$manifest'"
+          if [ -z "$manifest" ] || [ "$tag" != "$manifest" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match chip8-cli/Cargo.toml version '${manifest}'"
+            exit 1
+          fi
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build linux x86_64 release binary
+        run: cargo build --release -p chip8-cli --target x86_64-unknown-linux-gnu
+
+      - name: Stage the release artifact
+        run: cp target/x86_64-unknown-linux-gnu/release/chip8-cli chip8-cli-linux-x86_64
+
+      - name: Extract this version's CHANGELOG.md section as release notes
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          awk -v v="$ver" '
+            /^## / {
+              if (found) exit
+              sec = $2
+              sub(/^v/, "", sec)
+              if (sec == v) found = 1
+              next
+            }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::error::CHANGELOG.md has no section for version ${ver}"
+            exit 1
+          fi
+          echo "--- release notes ---"
+          cat release-notes.md
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: chip8-cli-linux-x86_64
+          body_path: release-notes.md
+          fail_on_unmatched_files: true
