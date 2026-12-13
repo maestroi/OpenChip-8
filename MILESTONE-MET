@@ -1,3 +1,4 @@
-M9 Super Square plays in hires — check: `sh -c './checks/m9.sh'`.
-Real output: `checks/img.py: 4907/8192 pixels differ` (the gate's informational structural line — square.png is a 230x136 capture, not pixel-aligned to 128x64) then exit 0 (`M9_EXIT=0`): title/rules show in 128x64 on both halves, W starts, A/D steer changes the screen, crash shows the score, W restarts.
-Supporting: `cargo test -p chip8-core --test m9_hires` -> 3 passed (red pre-fix: hires switch + draw failed); `--test m9_stack` -> 1 passed (red pre-fix: StackOverflow on the 17th nested call); `./verify.sh` -> verify: OK. Evidence: .git/openloop-evidence/m9.txt.
+M10 The Binding of COSMAC plays — FX0A release-finish landed (4828afc).
+Check (item inline, run verbatim): `sh /tmp/opencode/m10-fx0a/inline-check.sh` (PLAN M10 `(check: ...)`)
+Real output: `title rows20-43: 0 differ` + `INLINE-CHECK-EXIT=0`
+TDD: `cargo test -p chip8-core --test m10_fx0a` -> RED on old code ("screen blank, got 3 lit px"), 3 passed after; CLI proof: press-only `lit: []`, press+release `lit: [(3, 8), (4, 8), (6, 8)]` (.git/openloop-evidence/m10-fx0a.txt).
