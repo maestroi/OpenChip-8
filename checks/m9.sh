@@ -35,7 +35,7 @@ command -v python3 >/dev/null 2>&1 || fail "python3 not installed"
 cargo build --workspace >/dev/null 2>&1 || fail "cargo build --workspace failed"
 
 lit_halves() {
-    python3 - "$1" <<'EOF'
+    python3 - "$1" "$2" <<'EOF'
 import sys
 sys.path.insert(0, sys.argv[2] + '/checks')
 import img
