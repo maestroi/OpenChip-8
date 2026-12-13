@@ -1,0 +1,127 @@
+//! chip8-cli entry point: argument parsing, --help, exit codes.
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+const HELP: &str = "\
+chip8-cli - CHIP-8 / SUPER-CHIP terminal emulator
+
+USAGE:
+    chip8-cli [OPTIONS] <rom.ch8>
+    chip8-cli --headless --frames N [--screenshot out.ppm] <rom.ch8>
+
+OPTIONS:
+    --headless              run without a terminal; write --screenshot and exit
+    --frames N              frames (60 Hz ticks) to run headless [default: 60]
+    --screenshot PATH       write the final framebuffer as a P6 PPM
+    --platform NAME         chip8 | schip (default: per-ROM profile)
+    --keys PATH             scripted key file (M4)
+    -h, --help              print this help
+
+KEYPAD (COSMAC VIP map, hex 1..F):
+    1 2 3 4
+    Q W E R
+    A S D F
+    Z X C V
+    = hex  1 2 3 C
+           4 5 6 D
+           7 8 9 E
+           A 0 B F
+
+Esc or q quits the TUI.
+";
+
+struct Args {
+    rom: Option<PathBuf>,
+    headless: bool,
+    frames: u32,
+    screenshot: Option<PathBuf>,
+    keys: Option<PathBuf>,
+    _platform: Option<String>,
+}
+
+fn parse_args(args: &[String]) -> Result<Args, String> {
+    let mut out = Args {
+        rom: None,
+        headless: false,
+        frames: 60,
+        screenshot: None,
+        keys: None,
+        _platform: None,
+    };
+    let mut i = 0;
+    while i < args.len() {
+        let arg = args[i].as_str();
+        let mut value = |name: &str| -> Result<String, String> {
+            i += 1;
+            args.get(i)
+                .cloned()
+                .ok_or_else(|| format!("{name} needs a value"))
+        };
+        match arg {
+            "-h" | "--help" => {
+                print!("{HELP}");
+                std::process::exit(0);
+            }
+            "--headless" => out.headless = true,
+            "--frames" => {
+                out.frames = value("--frames")?
+                    .parse()
+                    .map_err(|_| "--frames needs a number")?
+            }
+            "--screenshot" => out.screenshot = Some(value("--screenshot")?.into()),
+            "--keys" => out.keys = Some(value("--keys")?.into()),
+            "--platform" => out._platform = Some(value("--platform")?),
+            other => {
+                if other.starts_with('-') {
+                    return Err(format!("unknown option {other}"));
+                }
+                if out.rom.is_some() {
+                    return Err("only one ROM please".to_string());
+                }
+                out.rom = Some(other.into());
+            }
+        }
+        i += 1;
+    }
+    Ok(out)
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args = match parse_args(&args) {
+        Ok(a) => a,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let rom = match args.rom {
+        Some(r) => r,
+        None => {
+            eprintln!("error: no ROM given (the no-argument ROM list lands in M11)");
+            return ExitCode::FAILURE;
+        }
+    };
+    if !rom.is_file() {
+        eprintln!("error: rom not found: {}", rom.display());
+        return ExitCode::FAILURE;
+    }
+    let result = if args.headless {
+        chip8_cli::run_headless(
+            &rom,
+            args.frames,
+            args.keys.as_deref(),
+            args.screenshot.as_deref(),
+        )
+    } else {
+        chip8_cli::run_tui(&rom)
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}

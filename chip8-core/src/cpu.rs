@@ -1,0 +1,251 @@
+//! CPU: V registers, I, PC, stack, timers; decode + execute of the base CHIP-8 instruction set.
+
+use crate::display::Display;
+use crate::keys::KEY_COUNT;
+use crate::memory::{Memory, ROMSTART};
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Settings {
+    /// SUPER-CHIP: 8XY6/8XYE shift Vy instead of Vx.
+    pub shift_vy: bool,
+    /// SUPER-CHIP: FX55/FX65 leave I unchanged.
+    pub load_store_i: bool,
+    /// Draw-imp quirk: wait for the previous draw to finish.
+    pub draw_wait: bool,
+    /// SUPER-CHIP: drawing clips instead of wraps.
+    pub clip: bool,
+    /// SUPER-CHIP: 8XY1/8XY2 mask VF.
+    pub or_mask_vf: bool,
+    /// SUPER-CHIP: BNNN adds V0 to NNN (CHIP-8 adds to 0x0NN).
+    pub jump_base: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Halt {
+    StackOverflow,
+    StackUnderflow,
+}
+
+pub struct Cpu {
+    pub v: [u8; 16],
+    pub i: u16,
+    pub pc: u16,
+    pub stack: [u16; 16],
+    pub sp: u8,
+    pub dt: u8,
+    pub st: u8,
+    /// Set by DXYN; cleared by the machine when the draw completes.
+    pub draw_flag: bool,
+    pub settings: Settings,
+}
+
+impl Default for Cpu {
+    fn default() -> Self {
+        Cpu::new()
+    }
+}
+
+impl Cpu {
+    pub fn new() -> Cpu {
+        Cpu {
+            v: [0; 16],
+            i: 0,
+            pc: ROMSTART,
+            stack: [0; 16],
+            sp: 0,
+            dt: 0,
+            st: 0,
+            draw_flag: false,
+            settings: Settings::default(),
+        }
+    }
+
+    /// Fetch and execute one instruction.
+    pub fn step(
+        &mut self,
+        mem: &mut Memory,
+        display: &mut Display,
+        keys: &[bool; KEY_COUNT],
+    ) -> Result<(), Halt> {
+        let opcode = mem.read16(self.pc);
+        self.pc = self.pc.wrapping_add(2);
+        match opcode {
+            0x00E0 => display.clear(),
+            0x00EE => {
+                if self.sp == 0 {
+                    return Err(Halt::StackUnderflow);
+                }
+                self.sp -= 1;
+                self.pc = self.stack[self.sp as usize];
+            }
+            _ => {
+                let n = opcode & 0x00FF;
+                let x = ((opcode >> 8) & 0x000F) as usize;
+                let y = ((opcode >> 4) & 0x000F) as usize;
+                let nnn = opcode & 0x0FFF;
+                match opcode & 0xF000 {
+                    0x1000 => self.pc = nnn,
+                    0x2000 => {
+                        if self.sp as usize >= self.stack.len() {
+                            return Err(Halt::StackOverflow);
+                        }
+                        self.stack[self.sp as usize] = self.pc;
+                        self.sp += 1;
+                        self.pc = nnn;
+                    }
+                    0x3000 => {
+                        if self.v[x] == n as u8 {
+                            self.pc = self.pc.wrapping_add(2);
+                        }
+                    }
+                    0x4000 => {
+                        if self.v[x] != n as u8 {
+                            self.pc = self.pc.wrapping_add(2);
+                        }
+                    }
+                    0x5000 => {
+                        if n == 0 && self.v[x] == self.v[y] {
+                            self.pc = self.pc.wrapping_add(2);
+                        }
+                    }
+                    0x6000 => self.v[x] = n as u8,
+                    0x7000 => self.v[x] = self.v[x].wrapping_add(n as u8),
+                    0x8000 => match n {
+                        0x0 => self.v[x] = self.v[y],
+                        0x1 => {
+                            self.v[x] |= self.v[y];
+                            if self.settings.or_mask_vf {
+                                self.v[0xF] = 0;
+                            }
+                        }
+                        0x2 => {
+                            self.v[x] &= self.v[y];
+                            if self.settings.or_mask_vf {
+                                self.v[0xF] = 0;
+                            }
+                        }
+                        0x3 => self.v[x] ^= self.v[y],
+                        0x4 => {
+                            let sum = u16::from(self.v[x]) + u16::from(self.v[y]);
+                            self.v[0xF] = (sum > 0xFF) as u8;
+                            self.v[x] = sum as u8;
+                        }
+                        0x5 => {
+                            let borrow = self.v[y] >= self.v[x];
+                            self.v[0xF] = borrow as u8;
+                            self.v[x] = self.v[y].wrapping_sub(self.v[x]);
+                        }
+                        0x6 => {
+                            if self.settings.shift_vy {
+                                self.v[0xF] = self.v[y] & 1;
+                                self.v[x] = self.v[y] >> 1;
+                            } else {
+                                self.v[0xF] = self.v[x] & 1;
+                                self.v[x] >>= 1;
+                            }
+                        }
+                        0x7 => {
+                            let borrow = self.v[x] >= self.v[y];
+                            self.v[0xF] = borrow as u8;
+                            self.v[x] = self.v[x].wrapping_sub(self.v[y]);
+                        }
+                        0xE => {
+                            if self.settings.shift_vy {
+                                self.v[0xF] = (self.v[y] >> 7) & 1;
+                                self.v[x] = self.v[y] << 1;
+                            } else {
+                                self.v[0xF] = (self.v[x] >> 7) & 1;
+                                self.v[x] <<= 1;
+                            }
+                        }
+                        _ => {}
+                    },
+                    0x9000 => {
+                        if n == 0 && self.v[x] != self.v[y] {
+                            self.pc = self.pc.wrapping_add(2);
+                        }
+                    }
+                    0xA000 => self.i = nnn,
+                    0xB000 => {
+                        self.pc = if self.settings.jump_base {
+                            nnn.wrapping_add(u16::from(self.v[0]))
+                        } else {
+                            // CHIP-8 quirk: PC = 0x0NNN + V0 (top nibble of the target is 0).
+                            u16::from(self.v[0]) & 0x0FFF
+                        };
+                    }
+                    0xC000 => {
+                        // Deterministic skeleton "random": low byte of (I ^ PC ^ DT).
+                        let seed = (self.i ^ self.pc ^ u16::from(self.dt)) as u8;
+                        self.v[x] = seed & n as u8;
+                    }
+                    0xD000 => {
+                        // DXYN: draw an 8-wide, N-tall sprite from I at (Vx, Vy); VF = collision.
+                        let mut sprite = [0u8; 16];
+                        let rows = (n as usize).min(16);
+                        for (row, byte) in sprite.iter_mut().take(rows).enumerate() {
+                            *byte = mem.read(self.i.wrapping_add(row as u16) & 0x0FFF);
+                        }
+                        self.v[0xF] = display.draw_sprite(
+                            u16::from(self.v[x]),
+                            u16::from(self.v[y]),
+                            &sprite[..rows],
+                            !self.settings.clip,
+                        ) as u8;
+                        self.draw_flag = true;
+                    }
+                    0xE000 => match n {
+                        0x9E if keys[self.v[x] as usize & 0x0F] => {
+                            self.pc = self.pc.wrapping_add(2);
+                        }
+                        0xA1 if !keys[self.v[x] as usize & 0x0F] => {
+                            self.pc = self.pc.wrapping_add(2);
+                        }
+                        _ => {}
+                    },
+                    0xF000 => match n {
+                        0x07 => self.v[x] = self.dt,
+                        0x0A => {
+                            // Wait for a key: stall by re-executing this instruction.
+                            match keys.iter().position(|&p| p) {
+                                Some(idx) => {
+                                    self.v[x] = idx as u8;
+                                }
+                                None => self.pc = self.pc.wrapping_sub(2),
+                            }
+                        }
+                        0x15 => self.dt = self.v[x],
+                        0x18 => self.st = self.v[x],
+                        0x1E => self.i = self.i.wrapping_add(u16::from(self.v[x])),
+                        0x29 => self.i = crate::memory::FONTSTART + 5 * u16::from(self.v[x] & 0x0F),
+                        0x33 => {
+                            let value = self.v[x];
+                            mem.write(self.i, value / 100);
+                            mem.write(self.i.wrapping_add(1), value / 10 % 10);
+                            mem.write(self.i.wrapping_add(2), value % 10);
+                        }
+                        0x55 => {
+                            for reg in 0..=x {
+                                mem.write(self.i.wrapping_add(reg as u16), self.v[reg]);
+                            }
+                            if !self.settings.load_store_i {
+                                self.i = self.i.wrapping_add(x as u16 + 1);
+                            }
+                        }
+                        0x65 => {
+                            for reg in 0..=x {
+                                self.v[reg] = mem.read(self.i.wrapping_add(reg as u16));
+                            }
+                            if !self.settings.load_store_i {
+                                self.i = self.i.wrapping_add(x as u16 + 1);
+                            }
+                        }
+                        _ => {}
+                    },
+                    _ => {} // Unknown opcode: no-op (skeleton).
+                }
+            }
+        }
+        Ok(())
+    }
+}
