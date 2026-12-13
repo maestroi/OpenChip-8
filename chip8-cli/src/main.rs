@@ -28,7 +28,7 @@ KEYPAD (COSMAC VIP map, hex 1..F):
            7 8 9 E
            A 0 B F
 
-Esc or q quits the TUI.
+Esc or q quits the TUI (a scripted literal `\\x1b` text quits too).
 ";
 
 struct Args {
