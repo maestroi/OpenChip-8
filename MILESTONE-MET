@@ -1,5 +1,4 @@
-M1 met — full PLAN.md M1 check command, real output:
-
-$ cargo build --workspace && ./target/debug/chip8-cli --help | grep -q "Z X C V" && (./target/debug/chip8-cli roms/nope.ch8 2>/dev/null; test $? -eq 1) && ./target/debug/chip8-cli --headless --frames 1 --screenshot /tmp/opencode/m1.ppm roms/br8kout.ch8 && head -c 20 /tmp/opencode/m1.ppm | grep -q "P6" && head -c 20 /tmp/opencode/m1.ppm | grep -q "64 32" && printf '\x1b' | timeout 20 script -qec "./target/debug/chip8-cli roms/br8kout.ch8" /dev/null; echo "exit=$?"
+$ sh -c '<full M1 check from PLAN.md, run under dash like the loop>'
 exit=0
-(full log: .git/openloop-evidence/m1.txt; screenshot .git/openloop-evidence/m1.ppm = "P6\n64 32\n255\n"; ./verify.sh → verify: OK)
+$ sh -c 'cargo test -p chip8-cli --test m1_tui_quit'  -> test result: ok. 6 passed; 0 failed
+$ ./verify.sh -> verify: OK
