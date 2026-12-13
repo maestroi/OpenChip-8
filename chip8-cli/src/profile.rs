@@ -83,11 +83,20 @@ pub fn for_rom(file_name: &str) -> Profile {
                 ..Settings::default()
             },
         },
+        // The Binding of COSMAC (GOAL.md line 37 / programs.json "binding"):
+        // SUPER-CHIP, 1000 instructions per frame, shiftQuirks false = shift
+        // VY into VX, loadStoreQuirks false = I advances, clipQuirks TRUE =
+        // sprites clip at the edges (unlike the other three games, which
+        // wrap), jumpQuirks false = BNNN jumps to NNN + V0.
         "binding.ch8" => Profile {
-            platform: Platform::Chip8,
-            instrs_per_frame: 15,
+            platform: Platform::Schip,
+            instrs_per_frame: 1000,
             keys: "W/A/S/D move, F fire",
-            settings: Settings::default(),
+            settings: Settings {
+                shift_vy: true,
+                clip: true,
+                ..Settings::default()
+            },
         },
         _ => Profile {
             platform: Platform::Chip8,
