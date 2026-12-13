@@ -13,6 +13,9 @@ pub struct Profile {
     pub platform: Platform,
     /// Instructions executed per 60 Hz frame.
     pub instrs_per_frame: u16,
+    /// One-line how-to for the TUI status line (GOAL: the status shows the
+    /// game's keys); the keypad map itself is the shared COSMAC one.
+    pub keys: &'static str,
 }
 
 impl Profile {
@@ -30,6 +33,7 @@ pub fn for_rom(file_name: &str) -> Profile {
         "br8kout.ch8" => Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 7,
+            keys: "A/D paddle",
         },
         // The keypad test ROM draws its menu in ~420 instructions and then scans
         // keys forever; at the 15/frame default the scan would not start until
@@ -38,10 +42,27 @@ pub fn for_rom(file_name: &str) -> Profile {
         "6-keypad.ch8" => Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 60,
+            keys: "any key",
+        },
+        "danm8ku.ch8" => Profile {
+            platform: Platform::Chip8,
+            instrs_per_frame: 15,
+            keys: "W/A/S/D ship",
+        },
+        "supersquare.ch8" => Profile {
+            platform: Platform::Chip8,
+            instrs_per_frame: 15,
+            keys: "W/A/D steer",
+        },
+        "binding.ch8" => Profile {
+            platform: Platform::Chip8,
+            instrs_per_frame: 15,
+            keys: "W/A/S/D move, F fire",
         },
         _ => Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 15,
+            keys: "123C/456D/789E/A0BF",
         },
     }
 }

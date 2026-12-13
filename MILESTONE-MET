@@ -1,7 +1,6 @@
-M4 met: `./checks/m4.sh` -> exit 0 — all 16 keys light pairwise-distinct screens in 6-keypad.ch8 on the GOAL map (123C/456D/789E/A0BF): baseline vs 16 held-key runs, cksums distinct (evidence .git/openloop-evidence/m4.ppm = menu-1 Ex9E grid with 16 lit blocks, m4-keys.txt = the table), and 7-beep's TUI status line shows `♪ beep` while the sound timer runs (m4.txt: `7-beep.ch8  |  ♪ beep  |  Esc or q to quit`).
-$ sh -c './checks/m4.sh'; echo $?
+M11 met: `./checks/m11.sh` -> exit 0 — no-args ROM list (titles/platform/how-to), arrows+Enter play (centred half-blocks + status `... | P pause  Esc back/quit`), too-small message, mid-run resize redraw, Esc→list, q restores the terminal (evidence .git/openloop-evidence/m11.txt).
+$ sh -c './checks/m11.sh'; echo $?
 0
-$ cargo test -p chip8-cli --test m4_keys --test m4_beep_status   (3 tests, all seen red on the pre-fix build)
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s   (m4_keys)
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.02s   (m4_beep_status)
-./verify.sh -> verify: OK (fmt --check + clippy -D warnings + workspace tests).
+$ cargo test -p chip8-cli --test m11_tui   (3 tests, all seen red on the pre-M11 build)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.45s
+./verify.sh -> verify: OK

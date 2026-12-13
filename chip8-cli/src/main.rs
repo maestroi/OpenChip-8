@@ -7,6 +7,7 @@ const HELP: &str = "\
 chip8-cli - CHIP-8 / SUPER-CHIP terminal emulator
 
 USAGE:
+    chip8-cli                       no arguments: the full-screen ROM list
     chip8-cli [OPTIONS] <rom.ch8>
     chip8-cli --headless --frames N [--screenshot out.ppm] <rom.ch8>
 
@@ -28,7 +29,7 @@ KEYPAD (COSMAC VIP map, hex 1..F):
            7 8 9 E
            A 0 B F
 
-Esc or q quits the TUI (a scripted literal `\\x1b` text quits too).
+Esc returns to the ROM list; Esc in the list (or q) quits the TUI.
 ";
 
 struct Args {
@@ -96,26 +97,30 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let rom = match args.rom {
-        Some(r) => r,
-        None => {
-            eprintln!("error: no ROM given (the no-argument ROM list lands in M11)");
+    if let Some(r) = &args.rom {
+        if !r.is_file() {
+            eprintln!("error: rom not found: {}", r.display());
             return ExitCode::FAILURE;
         }
-    };
-    if !rom.is_file() {
-        eprintln!("error: rom not found: {}", rom.display());
-        return ExitCode::FAILURE;
     }
-    let result = if args.headless {
-        chip8_cli::run_headless(
-            &rom,
-            args.frames,
-            args.keys.as_deref(),
-            args.screenshot.as_deref(),
-        )
-    } else {
-        chip8_cli::run_tui(&rom)
+    let result = match args.rom {
+        Some(r) => {
+            if args.headless {
+                chip8_cli::run_headless(
+                    &r,
+                    args.frames,
+                    args.keys.as_deref(),
+                    args.screenshot.as_deref(),
+                )
+            } else {
+                chip8_cli::run_tui(Some(&r))
+            }
+        }
+        None if args.headless => {
+            eprintln!("error: no ROM given");
+            return ExitCode::FAILURE;
+        }
+        None => chip8_cli::run_tui(None), // no arguments: the full-screen ROM list
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

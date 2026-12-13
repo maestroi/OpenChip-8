@@ -1,6 +1,6 @@
 # Architecture — chip8-cli (CHIP-8 / SUPER-CHIP terminal emulator)
 
-No Rust code exists yet; this is the structure to build. Cargo workspace with two crates.
+Cargo workspace with two crates (chip8-core + chip8-cli); the structure below is what is built.
 
 ## Crates and modules
 - `chip8-core` (no I/O, std only): `cpu.rs` (registers/PC/timers, decode+execute, per-ROM `Settings` quirks table); `memory.rs` (4K RAM, ROM at 0x200, fonts); `display.rs` (framebuffer 64x32/128x64, sprite draw wrap vs clip, scroll, resolution switch); `keys.rs` (16 keys, press/release + ~150 ms auto-release for SSH); `machine.rs` (owns the rest: `step()`, 60 Hz `frame()` tick).
