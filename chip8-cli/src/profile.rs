@@ -31,6 +31,14 @@ pub fn for_rom(file_name: &str) -> Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 7,
         },
+        // The keypad test ROM draws its menu in ~420 instructions and then scans
+        // keys forever; at the 15/frame default the scan would not start until
+        // frame 28. 60 instr/frame finishes the menu by frame 7, leaving margin
+        // for early key samples (checks/m4.sh samples at frame 10).
+        "6-keypad.ch8" => Profile {
+            platform: Platform::Chip8,
+            instrs_per_frame: 60,
+        },
         _ => Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 15,

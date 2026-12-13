@@ -1,12 +1,7 @@
-M3 met: `./checks/m3.sh` -> exit 0; both reference pass screens match at 0 pixel diff:
-$ python3 checks/img.py .git/openloop-evidence/m3.ppm checks/expected/corax+.png 0
-checks/img.py: 0/2048 pixels differ
-$ python3 checks/img.py .git/openloop-evidence/m3-flags.ppm checks/expected/flags.png 0
-checks/img.py: 0/2048 pixels differ
-$ cargo test -p chip8-core --test m3_core  (7 tests; every fix seen red first on the pre-fix build)
-test result: ok. 7 passed; 0 failed
-Fixes in chip8-core/src/cpu.rs + display.rs, all from reference-screen traces:
-- 8XYx dispatch matched the full low byte (`n`), so 8015 only ran when VY=0; now `opcode & 0x000F`. Same class: 5XY0/9XY0 skipped only when Y=0.
-- 8XY5/8XY7 operand order per chip8-doc.md; DXYN collision = old pixel was ON.
-- 8XY4/5/6/7/E wrote VF before reading operands: with X or Y = F the flag clobbered the operand (8F15 -> VF = 1-15 = 0xF2) and the flag lost to the arithmetic result; now read operands, write VX, then VF.
-- CXNN: deterministic Galois LFSR (mask 0xB4, period 255) — an LCG alternates state parity and can never clear bit 0 for corax+'s every-other-mask coverage test. verify: OK.
+M4 met: `./checks/m4.sh` -> exit 0 — all 16 keys light pairwise-distinct screens in 6-keypad.ch8 on the GOAL map (123C/456D/789E/A0BF): baseline vs 16 held-key runs, cksums distinct (evidence .git/openloop-evidence/m4.ppm = menu-1 Ex9E grid with 16 lit blocks, m4-keys.txt = the table), and 7-beep's TUI status line shows `♪ beep` while the sound timer runs (m4.txt: `7-beep.ch8  |  ♪ beep  |  Esc or q to quit`).
+$ sh -c './checks/m4.sh'; echo $?
+0
+$ cargo test -p chip8-cli --test m4_keys --test m4_beep_status   (3 tests, all seen red on the pre-fix build)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s   (m4_keys)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.02s   (m4_beep_status)
+./verify.sh -> verify: OK (fmt --check + clippy -D warnings + workspace tests).

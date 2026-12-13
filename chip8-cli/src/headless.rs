@@ -7,29 +7,91 @@ use std::path::Path;
 use chip8_core::Machine;
 
 use crate::profile;
+use crate::tui::key_index;
 
-/// Run `frames` 60 Hz frames of `rom`, optionally writing the final framebuffer as a PPM.
+/// One scripted key event: (frame, key index, pressed).
+type KeyEvents = Vec<(u32, usize, bool)>;
+
+/// Run `frames` 60 Hz frames of `rom`, optionally scripting keys, writing the
+/// final framebuffer as a PPM.
 pub fn run_headless(
     rom: &Path,
     frames: u32,
     keys_file: Option<&Path>,
     screenshot: Option<&Path>,
 ) -> Result<(), String> {
-    if keys_file.is_some() {
-        return Err("--keys script support lands in M4".to_string());
-    }
+    let events = match keys_file {
+        Some(p) => parse_keys_script(p)?,
+        None => Vec::new(),
+    };
     let bytes = std::fs::read(rom).map_err(|e| format!("cannot read {}: {e}", rom.display()))?;
     let mut machine = Machine::new(&bytes, profile::for_rom(&rom_name(rom)).settings())
         .map_err(|e| format!("bad rom {}: {e:?}", rom.display()))?;
     machine.set_tickrate(profile::for_rom(&rom_name(rom)).instrs_per_frame);
-    let keys = [false; 16];
-    for _ in 0..frames {
+    let mut keys = [false; 16];
+    for f in 0..frames {
+        // Events for this frame apply before the frame runs; keys stay held
+        // until their release event (the script is explicit, no auto-release).
+        for &(ef, idx, down) in &events {
+            if ef == f {
+                keys[idx] = down;
+            }
+        }
         machine.frame(&keys).map_err(|h| format!("halted: {h:?}"))?;
     }
     if let Some(out) = screenshot {
         write_ppm(out, machine.display()).map_err(|e| format!("cannot write screenshot: {e}"))?;
     }
     Ok(())
+}
+
+/// Parse a `--keys` script (GOAL: "frame number, keyboard key, press/release"):
+/// one event per line, `<frame> <key> press|release`; blank lines are skipped.
+fn parse_keys_script(path: &Path) -> Result<KeyEvents, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let mut events = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let mut fields = line.split_whitespace();
+        let frame: u32 = fields
+            .next()
+            .and_then(|s| s.parse().ok())
+            .ok_or_else(|| format!("keys line {}: frame number", i + 1))?;
+        let key = fields
+            .next()
+            .ok_or_else(|| format!("keys line {}: keyboard key", i + 1))?;
+        let kb = key.as_bytes();
+        if kb.len() != 1 {
+            return Err(format!(
+                "keys line {}: keyboard key must be one character: {key:?}",
+                i + 1
+            ));
+        }
+        let idx =
+            key_index(kb[0]).ok_or_else(|| format!("keys line {}: unknown key {key:?}", i + 1))?;
+        let action = fields
+            .next()
+            .ok_or_else(|| format!("keys line {}: press or release", i + 1))?;
+        let down = match action {
+            "press" => true,
+            "release" => false,
+            _ => {
+                return Err(format!(
+                    "keys line {}: press or release, got {action:?}",
+                    i + 1
+                ))
+            }
+        };
+        if fields.next().is_some() {
+            return Err(format!("keys line {}: too many fields", i + 1));
+        }
+        events.push((frame, idx, down));
+    }
+    Ok(events)
 }
 
 fn rom_name(rom: &Path) -> String {

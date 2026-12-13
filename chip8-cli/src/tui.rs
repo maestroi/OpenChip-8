@@ -14,26 +14,28 @@ use crossterm::terminal::{
 
 use crate::profile;
 
-/// Keyboard -> hex key index (GOAL keypad: 1234 / QWER / ASDF / ZXCv = 1 2 3 C / ... / A 0 B F).
-fn key_index(b: u8) -> Option<usize> {
+/// Keyboard -> hex key index: the COSMAC VIP map, GOAL "one map everywhere"
+/// (1234/QWER/ASDF/ZXCV = 123C/456D/789E/A0BF, lower and upper case).
+/// Shared with the --keys script parser in headless.rs: one map everywhere.
+pub(crate) fn key_index(b: u8) -> Option<usize> {
     let c = b.to_ascii_lowercase();
     match c {
-        b'1' => Some(0),
-        b'2' => Some(1),
-        b'3' => Some(2),
-        b'4' => Some(3),
+        b'1' => Some(1),
+        b'2' => Some(2),
+        b'3' => Some(3),
+        b'4' => Some(0xC),
         b'q' => Some(4),
         b'w' => Some(5),
         b'e' => Some(6),
-        b'r' => Some(7),
-        b'a' => Some(8),
-        b's' => Some(9),
-        b'd' => Some(10),
-        b'f' => Some(11),
-        b'z' => Some(12),
-        b'x' => Some(13),
-        b'c' => Some(14),
-        b'v' => Some(15),
+        b'r' => Some(0xD),
+        b'a' => Some(7),
+        b's' => Some(8),
+        b'd' => Some(9),
+        b'f' => Some(0xE),
+        b'z' => Some(0xA),
+        b'x' => Some(0),
+        b'c' => Some(0xB),
+        b'v' => Some(0xF),
         _ => None,
     }
 }
@@ -137,7 +139,9 @@ fn run_loop(machine: &mut Machine, rom: &std::path::Path) -> Result<(), String> 
             .map_err(|h| format!("halted: {h:?}"))?;
 
         if last.elapsed() >= frame_period {
-            render(&mut out, machine.display(), rom)?;
+            // Beep marker: the status line shows ♪ beep while the sound timer
+            // runs (GOAL M4); st is the machine's sound timer, sampled at render.
+            render(&mut out, machine.display(), rom, machine.cpu.st > 0)?;
             last = Instant::now();
         } else {
             std::thread::sleep(Duration::from_micros(200));
@@ -150,6 +154,7 @@ fn render(
     out: &mut std::io::Stdout,
     display: &chip8_core::Display,
     rom: &std::path::Path,
+    beep: bool,
 ) -> Result<(), String> {
     let name = rom.file_name().unwrap_or_default().to_string_lossy();
     let mut s = String::with_capacity(4096);
@@ -168,7 +173,13 @@ fn render(
         s.push('\r'); // reset the column: raw mode has no ONLCR, bare '\n' drifts right
         s.push('\n');
     }
-    s.push_str(&format!("\r\n{name}  |  Esc or q to quit\x1b[K\r\n"));
+    if beep {
+        s.push_str(&format!(
+            "\r\n{name}  |  ♪ beep  |  Esc or q to quit\x1b[K\r\n"
+        ));
+    } else {
+        s.push_str(&format!("\r\n{name}  |  Esc or q to quit\x1b[K\r\n"));
+    }
     write!(out, "{s}").map_err(|e| e.to_string())?;
     out.flush().map_err(|e| e.to_string())
 }

@@ -15,7 +15,7 @@ OPTIONS:
     --frames N              frames (60 Hz ticks) to run headless [default: 60]
     --screenshot PATH       write the final framebuffer as a P6 PPM
     --platform NAME         chip8 | schip (default: per-ROM profile)
-    --keys PATH             scripted key file (M4)
+    --keys PATH             scripted key file: one '<frame> <key> press|release' per line
     -h, --help              print this help
 
 KEYPAD (COSMAC VIP map, hex 1..F):
