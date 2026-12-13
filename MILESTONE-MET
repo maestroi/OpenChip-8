@@ -1,4 +1,6 @@
-$ sh -c '<full M1 check from PLAN.md, run under dash like the loop>'
-exit=0
-$ sh -c 'cargo test -p chip8-cli --test m1_tui_quit'  -> test result: ok. 6 passed; 0 failed
-$ ./verify.sh -> verify: OK
+check: test -f checks/img.py && python3 checks/img.py --selftest
+$ test -f checks/img.py && python3 checks/img.py --selftest
+checks/img.py: 0/8 pixels differ
+checks/img.py: 1/8 pixels differ
+checks/img.py selftest: OK
+exit=0 (negative: broken LUMA_CUT copy -> "selftest: FAILED" exit=1; noise PPM vs real ibm-logo.png -> 1052/2048 exit=1)
