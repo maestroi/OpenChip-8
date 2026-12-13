@@ -130,40 +130,46 @@ impl Cpu {
                             }
                         }
                         0x3 => self.v[x] ^= self.v[y],
+                        // 8XY4/5/6/7/E: read both operands first, write VX,
+                        // then VF — when X or Y is F the flag must win over
+                        // the arithmetic result (corax+ flags test) and the
+                        // flag write must not clobber the other operand.
                         0x4 => {
                             let sum = u16::from(self.v[x]) + u16::from(self.v[y]);
-                            self.v[0xF] = (sum > 0xFF) as u8;
                             self.v[x] = sum as u8;
+                            self.v[0xF] = (sum > 0xFF) as u8;
                         }
                         0x5 => {
                             // VX = VX - VY; VF = 0 on underflow else 1 (chip8-doc.md 8XY5).
                             let no_borrow = self.v[x] >= self.v[y];
+                            let diff = self.v[x].wrapping_sub(self.v[y]);
+                            self.v[x] = diff;
                             self.v[0xF] = no_borrow as u8;
-                            self.v[x] = self.v[x].wrapping_sub(self.v[y]);
                         }
                         0x6 => {
-                            if self.settings.shift_vy {
-                                self.v[0xF] = self.v[y] & 1;
-                                self.v[x] = self.v[y] >> 1;
+                            let (src, lsb) = if self.settings.shift_vy {
+                                (self.v[y], self.v[y] & 1)
                             } else {
-                                self.v[0xF] = self.v[x] & 1;
-                                self.v[x] >>= 1;
-                            }
+                                (self.v[x], self.v[x] & 1)
+                            };
+                            self.v[x] = src >> 1;
+                            self.v[0xF] = lsb;
                         }
                         0x7 => {
                             // VX = VY - VX; VF = 0 on underflow else 1 (chip8-doc.md 8XY7).
                             let no_borrow = self.v[y] >= self.v[x];
+                            let diff = self.v[y].wrapping_sub(self.v[x]);
+                            self.v[x] = diff;
                             self.v[0xF] = no_borrow as u8;
-                            self.v[x] = self.v[y].wrapping_sub(self.v[x]);
                         }
                         0xE => {
-                            if self.settings.shift_vy {
-                                self.v[0xF] = (self.v[y] >> 7) & 1;
-                                self.v[x] = self.v[y] << 1;
+                            let (src, msb) = if self.settings.shift_vy {
+                                (self.v[y], (self.v[y] >> 7) & 1)
                             } else {
-                                self.v[0xF] = (self.v[x] >> 7) & 1;
-                                self.v[x] <<= 1;
-                            }
+                                (self.v[x], (self.v[x] >> 7) & 1)
+                            };
+                            self.v[x] = src << 1;
+                            self.v[0xF] = msb;
                         }
                         _ => {}
                     },

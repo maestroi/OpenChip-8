@@ -157,3 +157,73 @@ fn cxnn_alternating_masks_pass_the_corax_cx_coverage() {
         "AND of interleaved CXNN&0x5A draws must be 0"
     );
 }
+
+#[test]
+fn arithmetic_flags_win_over_the_destination_when_f_is_an_operand() {
+    // corax+ flags test: `vF += v1` (VF=20, v1=15) must leave VF=0 — the
+    // carry flag overwrites the arithmetic result when X is F. The old code
+    // wrote VF first, then v[x], so VF ended as the SUM (35), and with Y=F
+    // the flag write clobbered the operand itself (8F15 -> VF = 1-15 = 0xF2).
+    // 8XY4: x==F, no carry.
+    let rom = vec![0x6Fu8, 0x14, 0x61, 0x0F, 0x8F, 0x14];
+    let mut m = machine(&rom);
+    m.frame(&[false; 16]).unwrap();
+    assert_eq!(
+        m.cpu.v[0xF], 0,
+        "8XY4 with X=F: VF must be the carry flag (0)"
+    );
+
+    // 8XY4: x!=F, y==F — operand must not be clobbered by the flag write.
+    let rom = vec![0x62u8, 0xC8, 0x6Fu8, 0x64, 0x82, 0xF4];
+    let mut m = machine(&rom);
+    m.frame(&[false; 16]).unwrap();
+    assert_eq!(m.cpu.v[2], 0x2C, "8XY4 with Y=F: VX = VX + VF");
+    assert_eq!(m.cpu.v[0xF], 1, "8XY4 carry sets VF");
+
+    // 8XY5: y==F (v3=20, vF=15 -> v3=5, VF=1); old code gave 20-1=19.
+    let rom = vec![0x63u8, 0x14, 0x6Fu8, 0x0F, 0x83, 0xF5];
+    let mut m = machine(&rom);
+    m.frame(&[false; 16]).unwrap();
+    assert_eq!(m.cpu.v[3], 5, "8XY5 with Y=F: VX = VX - VF");
+    assert_eq!(m.cpu.v[0xF], 1, "8XY5 no borrow sets VF=1");
+
+    // 8XY5: x==F (VF=20, v1=15 -> VF=1); old code gave 1-15=0xF2.
+    let rom = vec![0x6Fu8, 0x14, 0x61, 0x0F, 0x8F, 0x15];
+    let mut m = machine(&rom);
+    m.frame(&[false; 16]).unwrap();
+    assert_eq!(m.cpu.v[0xF], 1, "8XY5 with X=F: VF must be the borrow flag");
+
+    // 8XY7: y==F (v3=15, vF=20 -> v3=5, VF=1); old code gave 1-15=0xF2.
+    let rom = vec![0x63u8, 0x0F, 0x6Fu8, 0x14, 0x83, 0xF7];
+    let mut m = machine(&rom);
+    m.frame(&[false; 16]).unwrap();
+    assert_eq!(m.cpu.v[3], 5, "8XY7 with Y=F: VX = VF - VX");
+
+    // 8XY7: x==F (VF=10, v1=15 -> VF=1); old code gave 15-1=14.
+    let rom = vec![0x6Fu8, 0x0A, 0x61, 0x0F, 0x8F, 0x17];
+    let mut m = machine(&rom);
+    m.frame(&[false; 16]).unwrap();
+    assert_eq!(m.cpu.v[0xF], 1, "8XY7 with X=F: VF must be the borrow flag");
+
+    // 8XY6: x==F with LSB set (VF=61 -> VF=1, vF=30); old code shifted the
+    // just-written flag (1>>1=0).
+    let rom = vec![0x6Fu8, 0x3D, 0x8F, 0xF6];
+    let mut m = machine(&rom);
+    m.frame(&[false; 16]).unwrap();
+    assert_eq!(m.cpu.v[0xF], 1, "8XY6 with X=F: VF must be the old LSB");
+    // flags test: `v3 := vF` after the shift picks up the flag-overwritten VF.
+    let rom = vec![0x6Fu8, 0x3D, 0x8F, 0xF6, 0x83, 0xF0];
+    let mut m = machine(&rom);
+    m.frame(&[false; 16]).unwrap();
+    assert_eq!(m.cpu.v[3], 1, "v3 := vF must see VF=1 (flag overwrote 30)");
+
+    // 8XYE: x==F with MSB set (VF=188 -> VF=1); old code gave 1<<1=2.
+    let rom = vec![0x6Fu8, 0xBC, 0x8F, 0xFE, 0x83, 0xF0];
+    let mut m = machine(&rom);
+    m.frame(&[false; 16]).unwrap();
+    assert_eq!(m.cpu.v[3], 1, "v3 := vF must see VF=1 (flag overwrote 120)");
+    let rom = vec![0x6Fu8, 0xBC, 0x8F, 0xFE];
+    let mut m = machine(&rom);
+    m.frame(&[false; 16]).unwrap();
+    assert_eq!(m.cpu.v[0xF], 1, "8XYE with X=F: VF must be the old MSB");
+}
