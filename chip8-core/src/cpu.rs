@@ -18,6 +18,9 @@ pub struct Settings {
     pub or_mask_vf: bool,
     /// SUPER-CHIP: BNNN adds V0 to NNN (CHIP-8 adds to 0x0NN).
     pub jump_base: bool,
+    /// SUPER-CHIP: DXY0 draws a 16x16 sprite (32 bytes, left+right byte
+    /// per row) instead of the CHIP-8 undefined 0-row draw.
+    pub sprite16: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -214,18 +217,46 @@ impl Cpu {
                     0xD000 => {
                         // DXYN: draw an 8-wide, N-tall sprite from I at (Vx, Vy); VF = collision.
                         // N is the low nibble of the opcode (chip8-doc.md DXYN); N=0 is
-                        // undefined in the doc — draw 0 rows, as the Cowgod ref does.
-                        let mut sprite = [0u8; 16];
+                        // undefined in the doc — draw 0 rows, as the Cowgod ref does —
+                        // unless SUPER-CHIP sprite16 is on: chip8-doc.md DXY0 says
+                        // "show a 16x16 sprite", stored as 32 bytes, each row a left
+                        // byte (cols 0..7) followed by a right byte (cols 8..15).
                         let rows = (opcode & 0x000F) as usize;
-                        for (row, byte) in sprite.iter_mut().take(rows).enumerate() {
-                            *byte = mem.read(self.i.wrapping_add(row as u16) & 0x0FFF);
+                        let mut collision = false;
+                        if rows == 0 && self.settings.sprite16 {
+                            let mut data = [0u8; 32];
+                            for (row, byte) in data.iter_mut().enumerate() {
+                                *byte = mem.read(self.i.wrapping_add(row as u16) & 0x0FFF);
+                            }
+                            // Draw each row as two 8-wide halves; draw_sprite
+                            // keeps the wrap/clip semantics for x+8 columns.
+                            for i in 0..16usize {
+                                collision |= display.draw_sprite(
+                                    u16::from(self.v[x]),
+                                    u16::from(self.v[y]) + i as u16,
+                                    &data[i * 2..i * 2 + 1],
+                                    !self.settings.clip,
+                                );
+                                collision |= display.draw_sprite(
+                                    u16::from(self.v[x]) + 8,
+                                    u16::from(self.v[y]) + i as u16,
+                                    &data[i * 2 + 1..i * 2 + 2],
+                                    !self.settings.clip,
+                                );
+                            }
+                        } else {
+                            let mut sprite = [0u8; 16];
+                            for (row, byte) in sprite.iter_mut().take(rows).enumerate() {
+                                *byte = mem.read(self.i.wrapping_add(row as u16) & 0x0FFF);
+                            }
+                            collision = display.draw_sprite(
+                                u16::from(self.v[x]),
+                                u16::from(self.v[y]),
+                                &sprite[..rows],
+                                !self.settings.clip,
+                            );
                         }
-                        self.v[0xF] = display.draw_sprite(
-                            u16::from(self.v[x]),
-                            u16::from(self.v[y]),
-                            &sprite[..rows],
-                            !self.settings.clip,
-                        ) as u8;
+                        self.v[0xF] = collision as u8;
                         self.draw_flag = true;
                     }
                     0xE000 => match n {

@@ -95,6 +95,10 @@ pub fn for_rom(file_name: &str) -> Profile {
             settings: Settings {
                 shift_vy: true,
                 clip: true,
+                // The player/key/chest/game-over sprites are drawn with DXY0
+                // (binding.8o draw_player/get_player_sprite); without the
+                // SCHIP 16x16 DXY0 they would be invisible.
+                sprite16: true,
                 ..Settings::default()
             },
         },
