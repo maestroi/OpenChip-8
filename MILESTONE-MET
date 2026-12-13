@@ -1,6 +1,6 @@
-check: test -f checks/img.py && python3 checks/img.py --selftest
-$ test -f checks/img.py && python3 checks/img.py --selftest
-checks/img.py: 0/8 pixels differ
-checks/img.py: 1/8 pixels differ
-checks/img.py selftest: OK
-exit=0 (negative: broken LUMA_CUT copy -> "selftest: FAILED" exit=1; noise PPM vs real ibm-logo.png -> 1052/2048 exit=1)
+M2 met: `./checks/m2.sh` -> exit 0; the ACCEPTANCE headless run matches the reference:
+$ python3 checks/img.py .git/openloop-evidence/m2.ppm .git/openloop-evidence/m2.ref.png 0
+checks/img.py: 0/2048 pixels differ
+$ cargo test -p chip8-core --test m2_draw_rows  (red on pre-fix build: "pixel (12,23): sprite spilled past 15 rows")
+test result: ok. 2 passed; 0 failed
+Fix: chip8-core/src/cpu.rs DXYN rows = opcode & 0x000F (low nibble); old `n = opcode & 0x00FF` gave D01F -> min(31,16)=16 rows, a junk row 23. verify: OK.
