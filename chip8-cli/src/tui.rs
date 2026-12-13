@@ -301,6 +301,7 @@ fn run_loop(rom: Option<&std::path::Path>) -> Result<(), String> {
     let mut need_clear = true;
     let frame_period = Duration::from_micros(1_000_000 / 60);
     let mut last_render = Instant::now() - frame_period;
+    let mut last_frame = Instant::now() - frame_period;
 
     'outer: loop {
         // Input: drain stdin, resolve a held lone ESC.
@@ -371,14 +372,18 @@ fn run_loop(rom: Option<&std::path::Path>) -> Result<(), String> {
             need_clear = true;
         }
 
-        // Emulation: one frame period's tick per rendered frame (60 Hz).
+        // Emulation: one frame period's tick per 60 Hz frame (GOAL: timers and
+        // screen at 60 Hz), independent of how fast the loop spins; a stepped
+        // frame marks the view dirty so the render below shows it.
         if let View::Game(game) = &mut view {
-            if !game.paused {
+            if !game.paused && last_frame.elapsed() >= frame_period {
                 let start_ms = game.start.elapsed().as_millis();
                 let state = game.keys.auto_release(start_ms);
                 game.machine
                     .frame(&state)
                     .map_err(|h| format!("halted: {h:?}"))?;
+                last_frame = Instant::now();
+                dirty = true;
             }
         }
 

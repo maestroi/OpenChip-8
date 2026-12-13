@@ -1,4 +1,8 @@
-//! Per-ROM platform and tickrate defaults (GOAL: unknown ROMs are CHIP-8 at 15 instr/frame).
+//! Per-ROM platform, tickrate and quirk defaults.
+//! GOAL: unknown ROMs are CHIP-8 at 15 instr/frame; shipped chip8Archive games
+//! carry their own options in programs.json (GOAL's quirk table maps them onto
+//! Settings: shiftQuirks false = shift VY into VX, loadStoreQuirks false = I
+//! advances, clipQuirks false = sprites wrap).
 
 use chip8_core::Settings;
 
@@ -16,24 +20,30 @@ pub struct Profile {
     /// One-line how-to for the TUI status line (GOAL: the status shows the
     /// game's keys); the keypad map itself is the shared COSMAC one.
     pub keys: &'static str,
+    /// Quirk settings for this ROM's machine.
+    pub settings: Settings,
 }
 
 impl Profile {
     pub fn settings(self) -> Settings {
-        // Skeleton defaults: classic CHIP-8 quirks off; SUPER-CHIP work lands in M5/M6.
-        let _ = self.platform;
-        Settings::default()
+        self.settings
     }
 }
 
 /// Known-ROM defaults; everything else is CHIP-8 at 15 instructions per frame (GOAL.md).
 pub fn for_rom(file_name: &str) -> Profile {
     match file_name {
-        // Br8kout runs at 7 instructions per frame (PLAN M7: "the right speed").
+        // Br8kout runs at 7 instructions per frame (PLAN M7: "the right speed")
+        // with GOAL's br8kout options: shift VY, I advances (load_store_i
+        // false, the default), sprites wrap (clip false, the default).
         "br8kout.ch8" => Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 7,
             keys: "A/D paddle",
+            settings: Settings {
+                shift_vy: true,
+                ..Settings::default()
+            },
         },
         // The keypad test ROM draws its menu in ~420 instructions and then scans
         // keys forever; at the 15/frame default the scan would not start until
@@ -43,26 +53,31 @@ pub fn for_rom(file_name: &str) -> Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 60,
             keys: "any key",
+            settings: Settings::default(),
         },
         "danm8ku.ch8" => Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 15,
             keys: "W/A/S/D ship",
+            settings: Settings::default(),
         },
         "supersquare.ch8" => Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 15,
             keys: "W/A/D steer",
+            settings: Settings::default(),
         },
         "binding.ch8" => Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 15,
             keys: "W/A/S/D move, F fire",
+            settings: Settings::default(),
         },
         _ => Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 15,
             keys: "123C/456D/789E/A0BF",
+            settings: Settings::default(),
         },
     }
 }
