@@ -1,6 +1,5 @@
-# M11 TUI complete — no per-frame flicker (QA reopen b90e680)
-
-$ ./checks/m11.sh && (sleep 5) | timeout 2 script -q -c "./target/debug/chip8-cli roms/br8kout.ch8" /tmp/opencode/flicker.txt >/dev/null 2>&1; test $(grep -o "$(printf "\033")\[2J" /tmp/opencode/flicker.txt | wc -l) -le 1
-→ exit 0 (clears in 2 s: 1 — entry only; was 119 pre-fix)
-$ cargo test -p chip8-cli --test m11_flicker → "test result: ok. 1 passed" (red first: "per-frame full-screen clear (flicker): 119 \e[2J in 2 s")
-$ ./verify.sh → verify: OK
+regression [ci] — check: /home/openloop/.local/bin/openloop ci
+$ /home/openloop/.local/bin/openloop ci
+ci: green
+Cause fixed (commit fa3d1be): m11_flicker wrote its capture to /tmp/opencode/... which does not exist on the GitHub runner, so `script` opened nothing, raw was empty, and the test failed "no half-block picture in the capture"; path now std::env::temp_dir(). Criterion unchanged (picture present, clears <= 1).
+Fresh-clone runner-style proof: setsid, no TERM, stdin /dev/null, ./verify.sh -> "verify: OK".
