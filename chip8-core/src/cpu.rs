@@ -181,8 +181,10 @@ impl Cpu {
                     }
                     0xD000 => {
                         // DXYN: draw an 8-wide, N-tall sprite from I at (Vx, Vy); VF = collision.
+                        // N is the low nibble of the opcode (chip8-doc.md DXYN); N=0 is
+                        // undefined in the doc — draw 0 rows, as the Cowgod ref does.
                         let mut sprite = [0u8; 16];
-                        let rows = (n as usize).min(16);
+                        let rows = (opcode & 0x000F) as usize;
                         for (row, byte) in sprite.iter_mut().take(rows).enumerate() {
                             *byte = mem.read(self.i.wrapping_add(row as u16) & 0x0FFF);
                         }
