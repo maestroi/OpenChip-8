@@ -1,6 +1,6 @@
-M11 met: `./checks/m11.sh` -> exit 0 — no-args ROM list (titles/platform/how-to), arrows+Enter play (centred half-blocks + status `... | P pause  Esc back/quit`), too-small message, mid-run resize redraw, Esc→list, q restores the terminal (evidence .git/openloop-evidence/m11.txt).
-$ sh -c './checks/m11.sh'; echo $?
-0
-$ cargo test -p chip8-cli --test m11_tui   (3 tests, all seen red on the pre-M11 build)
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.45s
-./verify.sh -> verify: OK
+# M11 TUI complete — no per-frame flicker (QA reopen b90e680)
+
+$ ./checks/m11.sh && (sleep 5) | timeout 2 script -q -c "./target/debug/chip8-cli roms/br8kout.ch8" /tmp/opencode/flicker.txt >/dev/null 2>&1; test $(grep -o "$(printf "\033")\[2J" /tmp/opencode/flicker.txt | wc -l) -le 1
+→ exit 0 (clears in 2 s: 1 — entry only; was 119 pre-fix)
+$ cargo test -p chip8-cli --test m11_flicker → "test result: ok. 1 passed" (red first: "per-frame full-screen clear (flicker): 119 \e[2J in 2 s")
+$ ./verify.sh → verify: OK
