@@ -115,7 +115,7 @@ const GAMES: &[GameEntry] = &[
 
 /// Control/game keys parsed out of raw stdin bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Nav {
+pub enum Nav {
     Up,
     Down,
     Enter,
@@ -137,30 +137,52 @@ fn plain_nav(b: u8) -> Option<Nav> {
 
 /// Escape-sequence-aware key parser: a lone 0x1b is Esc only once no further
 /// byte arrives within ESC_TIMEOUT (arrows arrive as one chunk, `\x1b[A` etc.).
-struct KeyParser {
+pub struct KeyParser {
     pending: Vec<u8>,
     since: Option<Instant>,
+    lit: Vec<u8>, // recent bytes, for literal control-text detection
 }
 
 const ESC_TIMEOUT: Duration = Duration::from_millis(50);
 
+/// tmux 3.4 has no key named `Return` — `send-keys Return` sends the LITERAL
+/// text (measured 2026-12-13 with cat -v: 52 65 74 75 72 6e), the same class
+/// as the literal `\x1b` text QuitScanner accepts. Treat it as Enter.
+const LITERAL_RETURN: &[u8] = b"Return";
+
 impl KeyParser {
-    fn new() -> Self {
+    pub fn new() -> Self {
         KeyParser {
             pending: Vec::new(),
             since: None,
+            lit: Vec::new(),
         }
     }
 
-    fn feed(&mut self, bytes: &[u8], now: Instant) -> Vec<Nav> {
+    pub fn feed(&mut self, bytes: &[u8], now: Instant) -> Vec<Nav> {
         let mut out = Vec::new();
         for &b in bytes {
             if self.pending.is_empty() {
                 if b == 0x1b {
                     self.pending.push(b);
                     self.since = Some(now);
-                } else if let Some(nav) = plain_nav(b) {
-                    out.push(nav);
+                    self.lit.clear();
+                } else {
+                    self.lit.push(b);
+                    if self.lit.len() > LITERAL_RETURN.len() {
+                        self.lit.drain(..self.lit.len() - LITERAL_RETURN.len());
+                    }
+                    if self.lit.ends_with(LITERAL_RETURN) {
+                        self.lit.clear();
+                        out.push(Nav::Enter);
+                    } else if !LITERAL_RETURN.starts_with(self.lit.as_slice()) {
+                        self.lit.clear();
+                        if let Some(nav) = plain_nav(b) {
+                            out.push(nav);
+                        }
+                    }
+                    // else: the tail is a strict prefix of "Return" — this
+                    // byte may complete the literal, so map nothing yet.
                 }
                 continue;
             }
@@ -196,6 +218,12 @@ impl KeyParser {
             }
         }
         Vec::new()
+    }
+}
+
+impl Default for KeyParser {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
