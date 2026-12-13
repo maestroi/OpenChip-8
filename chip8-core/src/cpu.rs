@@ -184,8 +184,11 @@ impl Cpu {
                         self.pc = if self.settings.jump_base {
                             nnn.wrapping_add(u16::from(self.v[0]))
                         } else {
-                            // CHIP-8 quirk: PC = 0x0NNN + V0 (top nibble of the target is 0).
-                            u16::from(self.v[0]) & 0x0FFF
+                            // CHIP-8: PC = NNN + V0 (chip8-doc.md BNNN, GOAL
+                            // quirk table); the target's top nibble is 0, so
+                            // mask to the 12-bit window. danm8ku's enemy jump
+                            // table (JP V0,715) needs the base, not V0 alone.
+                            (nnn + u16::from(self.v[0])) & 0x0FFF
                         };
                     }
                     0xC000 => {
