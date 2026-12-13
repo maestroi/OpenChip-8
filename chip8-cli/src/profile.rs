@@ -70,11 +70,18 @@ pub fn for_rom(file_name: &str) -> Profile {
                 ..Settings::default()
             },
         },
+        // Super Square (GOAL: SUPER-CHIP, programs.json tickrate 500):
+        // "Key 5 starts it. Keys 7 and 9 are your only controls" = W/A/D.
+        // The ROM switches to hires itself with 00FF at start. shiftQuirks
+        // false = shift VY into VX; the rest is GOAL's archive options.
         "supersquare.ch8" => Profile {
-            platform: Platform::Chip8,
-            instrs_per_frame: 15,
+            platform: Platform::Schip,
+            instrs_per_frame: 500,
             keys: "W/A/D steer",
-            settings: Settings::default(),
+            settings: Settings {
+                shift_vy: true,
+                ..Settings::default()
+            },
         },
         "binding.ch8" => Profile {
             platform: Platform::Chip8,

@@ -39,6 +39,15 @@ impl Display {
         self.resolution
     }
 
+    /// SUPER-CHIP 00FF/00FE: switch resolution; the framebuffer is reallocated
+    /// (cleared) because pixels do not carry across dimensions.
+    pub fn set_resolution(&mut self, resolution: Resolution) {
+        if self.resolution != resolution {
+            self.resolution = resolution;
+            self.pixels = vec![false; resolution.width() * resolution.height()];
+        }
+    }
+
     pub fn width(&self) -> usize {
         self.resolution.width()
     }

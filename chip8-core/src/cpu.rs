@@ -1,6 +1,6 @@
 //! CPU: V registers, I, PC, stack, timers; decode + execute of the base CHIP-8 instruction set.
 
-use crate::display::Display;
+use crate::display::{Display, Resolution};
 use crate::keys::KEY_COUNT;
 use crate::memory::{Memory, ROMSTART};
 
@@ -30,7 +30,7 @@ pub struct Cpu {
     pub v: [u8; 16],
     pub i: u16,
     pub pc: u16,
-    pub stack: [u16; 16],
+    pub stack: Vec<u16>,
     pub sp: u8,
     pub dt: u8,
     pub st: u8,
@@ -53,7 +53,7 @@ impl Cpu {
             v: [0; 16],
             i: 0,
             pc: ROMSTART,
-            stack: [0; 16],
+            stack: vec![0; 16],
             sp: 0,
             dt: 0,
             st: 0,
@@ -74,6 +74,8 @@ impl Cpu {
         self.pc = self.pc.wrapping_add(2);
         match opcode {
             0x00E0 => display.clear(),
+            0x00FF => display.set_resolution(Resolution::Hires),
+            0x00FE => display.set_resolution(Resolution::Lores),
             0x00EE => {
                 if self.sp == 0 {
                     return Err(Halt::StackUnderflow);
@@ -89,8 +91,13 @@ impl Cpu {
                 match opcode & 0xF000 {
                     0x1000 => self.pc = nnn,
                     0x2000 => {
+                        // Stack grows on demand: chip8-doc.md limits calls to 16
+                        // only "generally", and supersquare's crash -> restart
+                        // cycle genuinely exceeds it (measured peak sp=15, then
+                        // StackOverflow on the second crash) while m9.sh requires
+                        // the game to survive restarts.
                         if self.sp as usize >= self.stack.len() {
-                            return Err(Halt::StackOverflow);
+                            self.stack.resize(self.stack.len() * 2, 0);
                         }
                         self.stack[self.sp as usize] = self.pc;
                         self.sp += 1;
