@@ -296,6 +296,9 @@ fn run_loop(rom: Option<&std::path::Path>) -> Result<(), String> {
     let mut parser = KeyParser::new();
     let mut last_size = (0u16, 0u16);
     let mut dirty = true;
+    // Full-screen clear only on entry, size change or view switch — never
+    // per frame (per-frame \e[2J is the flicker QA rejected, b90e680).
+    let mut need_clear = true;
     let frame_period = Duration::from_micros(1_000_000 / 60);
     let mut last_render = Instant::now() - frame_period;
 
@@ -336,6 +339,7 @@ fn run_loop(rom: Option<&std::path::Path>) -> Result<(), String> {
                         Nav::Esc => {
                             view = View::List { sel: 0 };
                             dirty = true;
+                            need_clear = true;
                             break;
                         }
                         Nav::Quit => quit = true,
@@ -352,6 +356,7 @@ fn run_loop(rom: Option<&std::path::Path>) -> Result<(), String> {
         if let Some(path) = entered {
             view = View::Game(Box::new(new_game(&path)?));
             dirty = true;
+            need_clear = true;
             continue;
         }
 
@@ -363,6 +368,7 @@ fn run_loop(rom: Option<&std::path::Path>) -> Result<(), String> {
         if term != last_size {
             last_size = term;
             dirty = true;
+            need_clear = true;
         }
 
         // Emulation: one frame period's tick per rendered frame (60 Hz).
@@ -377,7 +383,8 @@ fn run_loop(rom: Option<&std::path::Path>) -> Result<(), String> {
         }
 
         if dirty || last_render.elapsed() >= frame_period {
-            render(&mut out, &view, term)?;
+            render(&mut out, &view, term, need_clear)?;
+            need_clear = false;
             last_render = Instant::now();
             dirty = false;
         } else {
@@ -388,12 +395,20 @@ fn run_loop(rom: Option<&std::path::Path>) -> Result<(), String> {
 }
 
 /// Draw the current view: the list, the too-small message, or the centred
-/// half-block picture plus one status line. No '\n' is ever emitted (rows are
-/// positioned absolutely), so nothing can drift right in raw mode.
-fn render(out: &mut std::io::Stdout, view: &View, term: (u16, u16)) -> Result<(), String> {
+/// half-block picture plus one status line. Rows are positioned absolutely
+/// and cleared to end-of-line, so frames overwrite in place with no drift;
+/// `clear` adds the single full-screen clear, only on entry/size/view change.
+fn render(
+    out: &mut std::io::Stdout,
+    view: &View,
+    term: (u16, u16),
+    clear: bool,
+) -> Result<(), String> {
     let (cols, rows) = (term.0 as usize, term.1 as usize);
     let mut s = String::with_capacity(8192);
-    s.push_str("\x1b[2J");
+    if clear {
+        s.push_str("\x1b[2J");
+    }
     match view {
         View::List { sel } => render_list(&mut s, *sel),
         View::Game(game) => render_game(&mut s, game, cols, rows),
