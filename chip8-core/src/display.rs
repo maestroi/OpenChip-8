@@ -78,9 +78,11 @@ impl Display {
                 }
                 let px = x as usize + col;
                 let py = y as usize + row;
-                let on = !self.get_wrapped(px, py, wrap);
-                self.set(px, py, on, wrap);
-                if on {
+                // DXYN XORs the sprite; VF = 1 when a set bit landed on a lit
+                // pixel (collision), per chip8-doc.md.
+                let was_on = self.get_wrapped(px, py, wrap);
+                self.set(px, py, !was_on, wrap);
+                if was_on {
                     collision = true;
                 }
             }

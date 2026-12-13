@@ -36,6 +36,8 @@ pub struct Cpu {
     pub st: u8,
     /// Set by DXYN; cleared by the machine when the draw completes.
     pub draw_flag: bool,
+    /// CXNN PRNG state (Galois LFSR, mask 0xB4; must start non-zero).
+    pub rng: u8,
     pub settings: Settings,
 }
 
@@ -56,6 +58,7 @@ impl Cpu {
             dt: 0,
             st: 0,
             draw_flag: false,
+            rng: 1,
             settings: Settings::default(),
         }
     }
@@ -104,13 +107,15 @@ impl Cpu {
                         }
                     }
                     0x5000 => {
-                        if n == 0 && self.v[x] == self.v[y] {
+                        // 5XY0: skip if VX == VY; the Y nibble is in the low
+                        // byte's high half, so test the low NIBBLE (chip8-doc.md).
+                        if (opcode & 0x000F) == 0 && self.v[x] == self.v[y] {
                             self.pc = self.pc.wrapping_add(2);
                         }
                     }
                     0x6000 => self.v[x] = n as u8,
                     0x7000 => self.v[x] = self.v[x].wrapping_add(n as u8),
-                    0x8000 => match n {
+                    0x8000 => match opcode & 0x000F {
                         0x0 => self.v[x] = self.v[y],
                         0x1 => {
                             self.v[x] |= self.v[y];
@@ -131,9 +136,10 @@ impl Cpu {
                             self.v[x] = sum as u8;
                         }
                         0x5 => {
-                            let borrow = self.v[y] >= self.v[x];
-                            self.v[0xF] = borrow as u8;
-                            self.v[x] = self.v[y].wrapping_sub(self.v[x]);
+                            // VX = VX - VY; VF = 0 on underflow else 1 (chip8-doc.md 8XY5).
+                            let no_borrow = self.v[x] >= self.v[y];
+                            self.v[0xF] = no_borrow as u8;
+                            self.v[x] = self.v[x].wrapping_sub(self.v[y]);
                         }
                         0x6 => {
                             if self.settings.shift_vy {
@@ -145,9 +151,10 @@ impl Cpu {
                             }
                         }
                         0x7 => {
-                            let borrow = self.v[x] >= self.v[y];
-                            self.v[0xF] = borrow as u8;
-                            self.v[x] = self.v[x].wrapping_sub(self.v[y]);
+                            // VX = VY - VX; VF = 0 on underflow else 1 (chip8-doc.md 8XY7).
+                            let no_borrow = self.v[y] >= self.v[x];
+                            self.v[0xF] = no_borrow as u8;
+                            self.v[x] = self.v[y].wrapping_sub(self.v[x]);
                         }
                         0xE => {
                             if self.settings.shift_vy {
@@ -161,7 +168,8 @@ impl Cpu {
                         _ => {}
                     },
                     0x9000 => {
-                        if n == 0 && self.v[x] != self.v[y] {
+                        // 9XY0: skip if VX != VY (low-nibble test, as 5XY0).
+                        if (opcode & 0x000F) == 0 && self.v[x] != self.v[y] {
                             self.pc = self.pc.wrapping_add(2);
                         }
                     }
@@ -175,9 +183,17 @@ impl Cpu {
                         };
                     }
                     0xC000 => {
-                        // Deterministic skeleton "random": low byte of (I ^ PC ^ DT).
-                        let seed = (self.i ^ self.pc ^ u16::from(self.dt)) as u8;
-                        self.v[x] = seed & n as u8;
+                        // Deterministic maximal-length Galois LFSR (mask 0xB4,
+                        // period 255, seed must be non-zero); CXNN returns
+                        // state & NN. Verified for all 255 seeds: the corax+
+                        // CX bit-coverage test (both masks, every-other sampling)
+                        // passes. An LCG would alternate state parity and fail.
+                        self.rng = if self.rng & 1 != 0 {
+                            (self.rng >> 1) ^ 0xB4
+                        } else {
+                            self.rng >> 1
+                        };
+                        self.v[x] = self.rng & n as u8;
                     }
                     0xD000 => {
                         // DXYN: draw an 8-wide, N-tall sprite from I at (Vx, Vy); VF = collision.
