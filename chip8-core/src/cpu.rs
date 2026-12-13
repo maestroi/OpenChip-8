@@ -41,6 +41,10 @@ pub struct Cpu {
     pub draw_flag: bool,
     /// CXNN PRNG state (Galois LFSR, mask 0xB4; must start non-zero).
     pub rng: u8,
+    /// FX0A latch: key index latched while held; the instruction finishes
+    /// when that key is RELEASED (GOAL.md line 44 — a game never sees a
+    /// key stuck down). None = no key latched / nothing to finish yet.
+    pub fx0a_key: Option<u8>,
     pub settings: Settings,
 }
 
@@ -62,6 +66,7 @@ impl Cpu {
             st: 0,
             draw_flag: false,
             rng: 1,
+            fx0a_key: None,
             settings: Settings::default(),
         }
     }
@@ -271,12 +276,24 @@ impl Cpu {
                     0xF000 => match n {
                         0x07 => self.v[x] = self.dt,
                         0x0A => {
-                            // Wait for a key: stall by re-executing this instruction.
+                            // Wait for a key, finishing on RELEASE (GOAL line
+                            // 44): latch the first held key, stall (re-execute)
+                            // while any key stays held, finish with the latched
+                            // index once every key is released.
                             match keys.iter().position(|&p| p) {
                                 Some(idx) => {
-                                    self.v[x] = idx as u8;
+                                    if self.fx0a_key.is_none() {
+                                        self.fx0a_key = Some(idx as u8);
+                                    }
+                                    self.pc = self.pc.wrapping_sub(2);
                                 }
-                                None => self.pc = self.pc.wrapping_sub(2),
+                                None => match self.fx0a_key {
+                                    Some(idx) => {
+                                        self.v[x] = idx;
+                                        self.fx0a_key = None;
+                                    }
+                                    None => self.pc = self.pc.wrapping_sub(2),
+                                },
                             }
                         }
                         0x15 => self.dt = self.v[x],
