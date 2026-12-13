@@ -1,15 +1,15 @@
 # DIRECTION
 
-**Focus:** the one thing the next session must do — fix the TUI render drift in chip8-cli/src/tui.rs (render() writes each row with a bare '\n', no '\r'; picture rows start at arbitrary columns) and land the top `- [ ] fix:` item in PLAN.md: its full `(check: ...)` command (build, help, missing-file, P6 64x32 PPM, script quit, plus the 100x40 tmux capture assertion: >= 16 picture rows, all starts <= 8, q ends the session) must exit 0.
+**Focus:** M3 — `./checks/m3.sh` must exit 0: 3-corax+ matches corax+.png (now 28/2048 differ; drive to 0 with core fixes — known suspects parked in NOTES: inverted draw_sprite collision VF flag, 8XY5 operand order) and 4-flags matches flags.png (the script stops at corax+ today, so flags is unverified).
 
-**Parked:** M1 proper and everything below it (checks/m*.sh harness, CI/release, M2 ibm-logo compare, quirks/SUPER-CHIP, games) until the fix item passes; no new features, no refactors beyond render()'s row-start handling.
+**Parked:** M4+ (--keys scripts, quirks, scrolling, games, ROM-list TUI, README platforms) until m3 passes; no new features, and never edit a check's thresholds to pass (a prior session was rejected for loosening one).
 
-**Watch:** Green checks + weak assertions let QA reopen M1 — the TUI leg passed on exit 0 while the picture was garbled; the strengthened check was verified to fail on the buggy build before being written into the plan (LESSONS: make sure a check can fail). Also: an increment session can die mid-attempt uncommitted (08:36 leftovers discarded) — commit the fix as one small step.
+**Watch:** gates fail loudly per milestone (m3–m12 all exit 1 with specific reasons) so progress is measured, not claimed; the M1 drift saga showed unsatisfiable thresholds waste sessions — attack causes, keep checks honest.
 
 **Rulings:**
-- Repo was re-bootstrapped 2026-12-13 on branch openloop/2026-12-13-schip: no Rust code, no NOTES.md, no PLAN-archive.md; the old log's fix items belong to a prior branch not in this history — treat the codebase as nonexistent and start at M1.
 - Plan order stands: M1 (skeleton incl. thinnest TUI + headless PPM) is the MVP wiring; correctness M3–M6 stay after M1/M2 and game play M7+ after — no reordering or extra wiring increment needed.
-- 2026-12-13 lead: M1 increment session announced at 08:12 committed zero code (tree clean on bootstrap commits); no new wiring or fix increment added — M1 itself is the wiring item and no check failed, so PLAN.md is unchanged and M1 stays the top unchecked item.
-- 2026-12-13 lead (this run): QA's tmux capture proves M1's TUI picture garbled (rows start at arbitrary columns, drift to col 96) while M1's check exits 0 — the check was weak; one `- [ ] fix:` item added above M1 with a strengthened capture-based check (verified able to fail on the current build), M1 itself unchanged underneath it.
 - The loop's `script` pty is 0x0 here and hides col-64 drift; TUI picture assertions must use tmux with an explicit size (tmux 3.4 is available), as QA and the new fix check do.
 - Evidence naming: `.ppm` is GOAL's mandated screenshot format and LESSONS.md allows `<check>.png (or .ppm)` — m1.ppm/m1.txt need no rename increment; stale evidence files from the prior branch in .git/openloop-evidence/ stay ignored.
+- 2026-12-13 lead: M1 and M2 verified done this run (`./checks/m1.sh`, `./checks/m2.sh` exit 0; `./verify.sh` OK); every failing gate m3–m12 matches an existing unchecked PLAN item, so no increments were added and PLAN.md is unchanged — M3 stays the top unchecked item.
+- 2026-12-13 lead: the two parked core bugs (inverted draw_sprite collision VF flag, 8XY5 operand order) are M3 work — 3-corax+/4-flags are the references that exercise them; fix them inside the M3 increment, no separate fix item.
+- 2026-12-13 lead: the corax+ diff dropped 754→28 after the DXYN N-nibble fix; the remaining 28 pixels are a real core root cause to drive to 0 with correct behavior, never by raising m3.sh's tolerance (loosening a check to pass is a stated reject reason).
