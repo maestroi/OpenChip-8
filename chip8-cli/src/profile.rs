@@ -55,11 +55,20 @@ pub fn for_rom(file_name: &str) -> Profile {
             keys: "any key",
             settings: Settings::default(),
         },
+        // Danm8ku runs at programs.json's tickrate (GOAL.md: "1000
+        // instructions per frame"); its main loop scans two 32-slot bullet
+        // areas per iteration, so ~1000 instr/frame is one game step per 60 Hz
+        // frame. shiftQuirks false = shift VY into VX; the rest of Settings::
+        // default() is GOAL line 33's archive options (I advances, wrap,
+        // BNNN+V0, no draw wait, VF left alone).
         "danm8ku.ch8" => Profile {
             platform: Platform::Chip8,
-            instrs_per_frame: 15,
+            instrs_per_frame: 1000,
             keys: "W/A/S/D ship",
-            settings: Settings::default(),
+            settings: Settings {
+                shift_vy: true,
+                ..Settings::default()
+            },
         },
         "supersquare.ch8" => Profile {
             platform: Platform::Chip8,
