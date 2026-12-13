@@ -45,6 +45,12 @@ pub struct Cpu {
     /// when that key is RELEASED (GOAL.md line 44 — a game never sees a
     /// key stuck down). None = no key latched / nothing to finish yet.
     pub fx0a_key: Option<u8>,
+    /// Carry-over: a terminal tap is one press + one synthesized release, so a
+    /// release that finishes an FX0A also finishes an adjacent FX0A the game
+    /// reaches before any new key event (danm8ku's OUCH screen waits
+    /// `v0 := key` twice; GOAL line 13 "after a hit it waits for a key"). Set
+    /// by a finish, consumed by one carry-over, cleared each `Machine::frame`.
+    pub fx0a_release: Option<u8>,
     pub settings: Settings,
 }
 
@@ -67,6 +73,7 @@ impl Cpu {
             draw_flag: false,
             rng: 1,
             fx0a_key: None,
+            fx0a_release: None,
             settings: Settings::default(),
         }
     }
@@ -279,7 +286,12 @@ impl Cpu {
                             // Wait for a key, finishing on RELEASE (GOAL line
                             // 44): latch the first held key, stall (re-execute)
                             // while any key stays held, finish with the latched
-                            // index once every key is released.
+                            // index once every key is released. A terminal tap
+                            // is one press + one synthesized release, so that
+                            // release also finishes an adjacent FX0A the game
+                            // reaches before any new key event (GOAL line 13;
+                            // danm8ku's OUCH waits `v0 := key` twice) — one
+                            // carry-over per release, cleared each frame.
                             match keys.iter().position(|&p| p) {
                                 Some(idx) => {
                                     if self.fx0a_key.is_none() {
@@ -291,8 +303,15 @@ impl Cpu {
                                     Some(idx) => {
                                         self.v[x] = idx;
                                         self.fx0a_key = None;
+                                        self.fx0a_release = Some(idx);
                                     }
-                                    None => self.pc = self.pc.wrapping_sub(2),
+                                    None => match self.fx0a_release {
+                                        Some(k) => {
+                                            self.v[x] = k;
+                                            self.fx0a_release = None;
+                                        }
+                                        None => self.pc = self.pc.wrapping_sub(2),
+                                    },
                                 },
                             }
                         }

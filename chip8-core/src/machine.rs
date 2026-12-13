@@ -36,6 +36,10 @@ impl Machine {
 
     /// One 60 Hz frame: `tickrate` instructions, timers decremented once.
     pub fn frame(&mut self, keys: &[bool; KEY_COUNT]) -> Result<(), Halt> {
+        // FX0A carry-over lives only within the frame of the release that
+        // finished a wait (cpu.fx0a_release); clear it so a later wait never
+        // finishes from a stale release.
+        self.cpu.fx0a_release = None;
         for _ in 0..self.tickrate {
             self.cpu.step(&mut self.mem, &mut self.display, keys)?;
         }
