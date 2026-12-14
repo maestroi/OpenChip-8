@@ -26,6 +26,18 @@ The binary lands in `target/release/chip8-cli` (the workspace root's `target/`, 
 `chip8-cli/target/`). Equivalently, `cargo install --path chip8-cli` installs it as
 `chip8-cli` into `~/.cargo/bin`.
 
+## Platforms and how to pick one
+
+Two platforms, with the settings table of GOAL.md: **CHIP-8** (menu 1) and
+**SUPER-CHIP** (menu 2, "modern" = all SUPER-CHIP quirks). The no-args TUI list
+shows each ROM's platform (Br8kout/danm8ku are CHIP-8; Super Square/binding are
+SUPER-CHIP) plus a one-line how-to-play; arrows + Enter play the ROM as its
+listed platform, and a ROM that asks itself which platform to use (5-quirks)
+takes the platform from the menu choice you make there. Direct and headless runs
+pick with `--platform chip8` or `--platform schip` (a bad name is an error, never
+ignored); without it, a ROM runs as its per-ROM profile, and unknown ROMs default
+to CHIP-8 at 15 instructions per frame.
+
 ## Run
 
     chip8-cli roms/br8kout.ch8     # play in your terminal; Esc or q quits
