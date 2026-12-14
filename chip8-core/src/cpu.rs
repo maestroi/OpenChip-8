@@ -151,7 +151,12 @@ impl Cpu {
                                 self.v[0xF] = 0;
                             }
                         }
-                        0x3 => self.v[x] ^= self.v[y],
+                        0x3 => {
+                            self.v[x] ^= self.v[y];
+                            if self.settings.or_mask_vf {
+                                self.v[0xF] = 0;
+                            }
+                        }
                         // 8XY4/5/6/7/E: read both operands first, write VX,
                         // then VF — when X or Y is F the flag must win over
                         // the arithmetic result (corax+ flags test) and the
