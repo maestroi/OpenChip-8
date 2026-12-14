@@ -1,4 +1,5 @@
-sh -c 'tmux kill-session -t uxbr 2>/dev/null; tmux new-session -d -s uxbr -x 100 -y 40 "./target/release/chip8-cli roms/br8kout.ch8"; sleep 3; c=$(tmux capture-pane -p -t uxbr); tmux kill-session -t uxbr; echo "$c" | grep -Eq "score[^0-9]*[0-9]"'
-CHECK-EXIT=0
-3-s capture status line: br8kout.ch8  |  A/D paddle  |  P pause  Esc back/quit  |  score: 6
-Live during play: score: 6 (3 s) -> 55 (11 s) -> 72 (21 s); cargo test -p chip8-cli --test br8kout_score -> 1 passed (red before the fix); ./verify.sh -> verify: OK
+$ cargo test -p chip8-cli --test m4_exact_map
+test upper_case_keys_light_the_same_cells ... ok
+test each_lower_key_lights_its_exact_goal_digit_cell ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+$ ./verify.sh -> verify: OK (VERIFY-EXIT=0)
