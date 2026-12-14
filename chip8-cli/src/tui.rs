@@ -504,14 +504,32 @@ fn render_game(s: &mut String, game: &Game, cols: usize, rows: usize) {
     }
     let prof = profile::for_rom(&game.name);
     let mut status = format!("{}  |  {}  |  P pause  Esc back/quit", game.name, prof.keys);
-    // PLAN item 12: ROMs with a score byte show it as readable text here —
-    // Super Square's crash screen otherwise has no score anywhere on screen
-    // (its own drawScore FX30 glyphs are pixels, not pane text).
-    if let Some(addr) = prof.score_addr {
-        status.push_str(&format!(
+    // Score on the status line (PLAN item 12 gave Super Square its
+    // crash-screen score; the Br8kout fix item gave Br8kout a play-phase
+    // score — GOAL M7 promises "score changes" and the ROM keeps no score
+    // byte, so the number is derived from the brick field's own pixels).
+    match prof.score {
+        Some(profile::ScoreSource::RomByte(addr)) => status.push_str(&format!(
             "  |  score: {}",
             game.machine.mem.data[addr as usize]
-        ));
+        )),
+        Some(profile::ScoreSource::BricksErased) => {
+            // Br8kout's brick field (drawWalls @0x211): 7 rows y=2,4,..,14
+            // x 7 six-pixel dashes x=5,13,..,53. The ball's XOR toggles
+            // these pixels; the score counts how many are currently erased.
+            let mut erased = 0usize;
+            for yi in 0..7 {
+                for xi in 0..7 {
+                    for dx in 0..6 {
+                        if !display.get(5 + 8 * xi + dx, 2 + 2 * yi) {
+                            erased += 1;
+                        }
+                    }
+                }
+            }
+            status.push_str(&format!("  |  score: {erased}"));
+        }
+        None => {}
     }
     if game.machine.cpu.st > 0 {
         status.push_str("  |  ♪ beep");

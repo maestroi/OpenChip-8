@@ -12,6 +12,24 @@ pub enum Platform {
     Schip,
 }
 
+/// Where the TUI status line's `score: N` comes from (PLAN item 12 gave
+/// Super Square its crash-screen score; the Br8kout fix item gave Br8kout
+/// its play-phase score after the M13 release play found no digit anywhere).
+#[derive(Debug, Clone, Copy)]
+pub enum ScoreSource {
+    /// The ROM keeps the score in a RAM byte (Super Square's `: score` at
+    /// 0x252); its own drawScore FX30 glyphs never reach the pane as text.
+    RomByte(u16),
+    /// The ROM keeps no score byte at all — Br8kout's full 199-byte
+    /// disassembly has no RAM store and no counter — so the TUI derives a
+    /// live score from the brick field's own pixels: how many of the ROM's
+    /// 294 brick pixels (drawWalls @0x211: 7 rows y=2,4,..,14 x 7 six-pixel
+    /// dashes x=5,13,..,53) the ball's XOR has currently erased. GOAL M7's
+    /// "score changes": each ball hit toggles one pixel, so the number is
+    /// live and grounded in the real game state, never a constant.
+    BricksErased,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Profile {
     pub platform: Platform,
@@ -20,12 +38,9 @@ pub struct Profile {
     /// One-line how-to for the TUI status line (GOAL: the status shows the
     /// game's keys); the keypad map itself is the shared COSMAC one.
     pub keys: &'static str,
-    /// RAM address of the ROM's score byte, shown on the TUI status line
-    /// (PLAN item 12: Super Square's crash screen must show the final score
-    /// as readable text; the ROM's own drawScore draws FX30 bighex glyphs
-    /// that never reach the pane as text). `None` = ROM keeps no score byte
-    /// at a known address.
-    pub score_addr: Option<u16>,
+    /// Score source for the TUI status line; `None` = the ROM keeps no
+    /// score the status line can show.
+    pub score: Option<ScoreSource>,
     /// Quirk settings for this ROM's machine.
     pub settings: Settings,
 }
@@ -112,7 +127,7 @@ pub fn for_rom(file_name: &str) -> Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 7,
             keys: "A/D paddle",
-            score_addr: None,
+            score: Some(ScoreSource::BricksErased),
             settings: Settings {
                 shift_vy: true,
                 ..Settings::default()
@@ -126,7 +141,7 @@ pub fn for_rom(file_name: &str) -> Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 60,
             keys: "any key",
-            score_addr: None,
+            score: None,
             settings: Settings::default(),
         },
         // Danm8ku runs at programs.json's tickrate (GOAL.md: "1000
@@ -139,7 +154,7 @@ pub fn for_rom(file_name: &str) -> Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 1000,
             keys: "W/A/S/D ship",
-            score_addr: None,
+            score: None,
             settings: Settings {
                 shift_vy: true,
                 ..Settings::default()
@@ -163,7 +178,7 @@ pub fn for_rom(file_name: &str) -> Profile {
             // ROM `: score` data byte: reset stores 255 there (`A252 60FF
             // F055`), makePattern adds 1 per spawn, drawScore BCDs it —
             // 0 at the first crash (255 + 1 wraps; death screen "000").
-            score_addr: Some(0x252),
+            score: Some(ScoreSource::RomByte(0x252)),
             settings: Settings {
                 shift_vy: true,
                 timer_div: 5,
@@ -179,7 +194,7 @@ pub fn for_rom(file_name: &str) -> Profile {
             platform: Platform::Schip,
             instrs_per_frame: 1000,
             keys: "W/A/S/D move, F fire",
-            score_addr: None,
+            score: None,
             settings: Settings {
                 shift_vy: true,
                 clip: true,
@@ -194,7 +209,7 @@ pub fn for_rom(file_name: &str) -> Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 15,
             keys: "123C/456D/789E/A0BF",
-            score_addr: None,
+            score: None,
             settings: Settings::default(),
         },
     }
