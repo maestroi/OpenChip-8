@@ -30,6 +30,72 @@ impl Profile {
     }
 }
 
+/// Parse a `--platform NAME` value into the platform override (GOAL line 38:
+/// `--platform` overrides the per-ROM default). A bad name is an error —
+/// the flag is never silently ignored.
+pub fn platform_from_name(name: &str) -> Result<Platform, String> {
+    match name {
+        "chip8" => Ok(Platform::Chip8),
+        "schip" => Ok(Platform::Schip),
+        other => Err(format!(
+            "unknown platform {other:?}: expected chip8 or schip"
+        )),
+    }
+}
+
+/// The quirk set GOAL.md's platform table assigns to each platform — what
+/// 5-quirks.8o expects for menu 1 (CHIP-8) and menu 2 + modern
+/// (SUPER-CHIP). `sprite16` is not in the table; it stays a per-ROM choice
+/// (see `for_rom_override`).
+pub fn platform_settings(platform: Platform) -> Settings {
+    match platform {
+        // CHIP-8: VF = 0 after 8XY1/2/3, I advances, sprites wait for the
+        // frame, clipped at the edge, shift VY, BNNN = NNN + V0.
+        Platform::Chip8 => Settings {
+            shift_vy: true,
+            load_store_i: false,
+            draw_wait: true,
+            clip: true,
+            or_mask_vf: true,
+            jump_base: false,
+            ..Settings::default()
+        },
+        // SUPER-CHIP modern: VF left alone, I unchanged, no draw wait,
+        // clipped in lores and hires, shift VX in place, BNNN per the
+        // jump_base field doc (NNN + V0).
+        Platform::Schip => Settings {
+            shift_vy: false,
+            load_store_i: true,
+            draw_wait: false,
+            clip: true,
+            or_mask_vf: false,
+            jump_base: true,
+            ..Settings::default()
+        },
+    }
+}
+
+/// Per-ROM profile with a CLI `--platform` override applied: the override's
+/// platform wins over the per-ROM default, taking the GOAL table's quirk set
+/// for that platform; per-ROM quirks the table does not cover (`sprite16`,
+/// the binding player sprite) are kept so an explicit override never blanks
+/// a game's sprites.
+pub fn for_rom_override(file_name: &str, platform: Option<Platform>) -> Profile {
+    match platform {
+        None => for_rom(file_name),
+        Some(p) => {
+            let mut profile = for_rom(file_name);
+            let sprite16 = profile.settings.sprite16;
+            profile.platform = p;
+            profile.settings = Settings {
+                sprite16,
+                ..platform_settings(p)
+            };
+            profile
+        }
+    }
+}
+
 /// Known-ROM defaults; everything else is CHIP-8 at 15 instructions per frame (GOAL.md).
 pub fn for_rom(file_name: &str) -> Profile {
     match file_name {

@@ -13,21 +13,24 @@ use crate::tui::key_index;
 type KeyEvents = Vec<(u32, usize, bool)>;
 
 /// Run `frames` 60 Hz frames of `rom`, optionally scripting keys, writing the
-/// final framebuffer as a PPM.
+/// final framebuffer as a PPM. `platform` is the CLI `--platform` override:
+/// it wins over the per-ROM profile default (GOAL line 38).
 pub fn run_headless(
     rom: &Path,
     frames: u32,
     keys_file: Option<&Path>,
     screenshot: Option<&Path>,
+    platform: Option<profile::Platform>,
 ) -> Result<(), String> {
     let events = match keys_file {
         Some(p) => parse_keys_script(p)?,
         None => Vec::new(),
     };
     let bytes = std::fs::read(rom).map_err(|e| format!("cannot read {}: {e}", rom.display()))?;
-    let mut machine = Machine::new(&bytes, profile::for_rom(&rom_name(rom)).settings())
+    let profile = profile::for_rom_override(&rom_name(rom), platform);
+    let mut machine = Machine::new(&bytes, profile.settings())
         .map_err(|e| format!("bad rom {}: {e:?}", rom.display()))?;
-    machine.set_tickrate(profile::for_rom(&rom_name(rom)).instrs_per_frame);
+    machine.set_tickrate(profile.instrs_per_frame);
     let mut keys = [false; 16];
     for f in 0..frames {
         // Events for this frame apply before the frame runs; keys stay held

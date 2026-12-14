@@ -38,7 +38,7 @@ struct Args {
     frames: u32,
     screenshot: Option<PathBuf>,
     keys: Option<PathBuf>,
-    _platform: Option<String>,
+    platform: Option<String>,
 }
 
 fn parse_args(args: &[String]) -> Result<Args, String> {
@@ -48,7 +48,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
         frames: 60,
         screenshot: None,
         keys: None,
-        _platform: None,
+        platform: None,
     };
     let mut i = 0;
     while i < args.len() {
@@ -72,7 +72,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
             }
             "--screenshot" => out.screenshot = Some(value("--screenshot")?.into()),
             "--keys" => out.keys = Some(value("--keys")?.into()),
-            "--platform" => out._platform = Some(value("--platform")?),
+            "--platform" => out.platform = Some(value("--platform")?),
             other => {
                 if other.starts_with('-') {
                     return Err(format!("unknown option {other}"));
@@ -103,6 +103,18 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     }
+    // --platform is a validated override: a bad name errors here, it is
+    // never silently ignored (GOAL line 38).
+    let platform = match args.platform.as_deref() {
+        Some(name) => match chip8_cli::profile::platform_from_name(name) {
+            Ok(p) => Some(p),
+            Err(e) => {
+                eprintln!("error: {e}");
+                return ExitCode::FAILURE;
+            }
+        },
+        None => None,
+    };
     let result = match args.rom {
         Some(r) => {
             if args.headless {
@@ -111,6 +123,7 @@ fn main() -> ExitCode {
                     args.frames,
                     args.keys.as_deref(),
                     args.screenshot.as_deref(),
+                    platform,
                 )
             } else {
                 chip8_cli::run_tui(Some(&r))

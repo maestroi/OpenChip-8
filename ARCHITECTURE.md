@@ -16,8 +16,10 @@ impl Machine {
     pub fn display(&self) -> &Display; // pixels + Resolution
 }
 // chip8-cli
-fn run_headless(rom: &Path, frames: u32, keys_file: Option<&Path>, screenshot: &Path) -> Result<(), String>;
+fn run_headless(rom: &Path, frames: u32, keys_file: Option<&Path>, screenshot: Option<&Path>, platform: Option<profile::Platform>) -> Result<(), String>;
 fn run_tui(rom: Option<&Path>) -> Result<(), String>;
+// profile.rs: for_rom (per-ROM defaults) + for_rom_override (CLI --platform
+// wins: GOAL platform table's quirk set, per-ROM sprite16 kept) + platform_from_name.
 ```
 
 ## Dependency rule

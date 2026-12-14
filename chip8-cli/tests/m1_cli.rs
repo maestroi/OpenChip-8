@@ -36,7 +36,7 @@ fn pixel(path: &Path, x: usize, y: usize) -> [u8; 3] {
 fn headless_screenshot_is_ppm_with_exact_font_pixels() {
     let rom = write_font_rom("font.rom");
     let shot = tmp_dir().join("lib.ppm");
-    chip8_cli::run_headless(&rom, 1, None, Some(&shot)).expect("headless run");
+    chip8_cli::run_headless(&rom, 1, None, Some(&shot), None).expect("headless run");
     let bytes = std::fs::read(&shot).unwrap();
     assert!(bytes.starts_with(PPM_HEADER));
     assert_eq!(bytes.len(), PPM_HEADER.len() + 64 * 32 * 3);
