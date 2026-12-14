@@ -61,8 +61,8 @@ pub fn platform_settings(platform: Platform) -> Settings {
             ..Settings::default()
         },
         // SUPER-CHIP modern: VF left alone, I unchanged, no draw wait,
-        // clipped in lores and hires, shift VX in place, BNNN per the
-        // jump_base field doc (NNN + V0).
+        // clipped in lores and hires, shift VX in place, BNNN = NNN +
+        // V[X] with X = NNN's top nibble (GOAL table "XNN + VX").
         Platform::Schip => Settings {
             shift_vy: false,
             load_store_i: true,

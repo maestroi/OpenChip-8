@@ -42,9 +42,13 @@ printf '10 1 press\n' > "$DIR/menu.keys"
 err=$("$BIN" --headless --frames 240 --screenshot "$DIR/menu.ppm" "$ROM" 2>&1) ||
     fail "menu baseline run failed ($err)"
 
-# chip8 leg: menu 1; schip modern leg: menu 2 then 1 (MODERN).
-printf '10 1 press\n16 1 release\n'            > "$DIR/chip8.keys"
-printf '10 2 press\n16 2 release\n30 1 press\n36 1 release\n' > "$DIR/schip.keys"
+# chip8 leg: menu 1; schip modern leg: menu 2 then 1 (MODERN). The menu's
+# scan loop only starts once the opening draw is done (~frame 25+) and
+# menu-choose waits for a RELEASE, so each pick needs a hold >=~90 frames
+# (CHECKS.md quirks-chip8-leg: the old 6-frame hold is missed entirely —
+# the run stays byte-identical to the no-key menu baseline).
+printf '10 1 press\n100 1 release\n'             > "$DIR/chip8.keys"
+printf '10 2 press\n110 2 release\n120 1 press\n230 1 release\n' > "$DIR/schip.keys"
 
 err=$("$BIN" --headless --frames 7200 --platform chip8 --keys "$DIR/chip8.keys" \
         --screenshot "$DIR/chip8.ppm" "$ROM" 2>&1) ||

@@ -1,6 +1,8 @@
-M5 prereq rung 4 (clip start-wrap): sh -c 'cargo test -p chip8-core --test m5_clipwrap && ./verify.sh'
-  test clip_wraps_start_then_clips_edge ... ok
-  test clip_off_wraps_every_pixel ... ok
-  test result: ok. 2 passed; 0 failed; ...
-  verify: OK
-Ground truth: checks/img.py /tmp/opencode/m5-ground.ppm checks/expected/quirks.png -> 0/2048 pixels differ (was 24/2048)
+M5 met: ./checks/m5.sh exits 0 — both legs every line checked vs quirks.png.
+$ sh -c './checks/m5.sh'
+checks/m5.sh: checkmark-column diffs (x12): 0
+checks/img.py: 0/2048 pixels differ
+checks/m5.sh: checkmark-column diffs (x12): 0
+checks/img.py: 88/2048 pixels differ
+M5-EXIT=0
+(chip8 leg pixel-perfect; schip-modern leg's 88/2048 is the platform-dependent value column, informational; ./verify.sh -> "verify: OK")

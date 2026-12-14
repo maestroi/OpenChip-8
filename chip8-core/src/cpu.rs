@@ -16,7 +16,9 @@ pub struct Settings {
     pub clip: bool,
     /// SUPER-CHIP: 8XY1/8XY2 mask VF.
     pub or_mask_vf: bool,
-    /// SUPER-CHIP: BNNN adds V0 to NNN (CHIP-8 adds to 0x0NN).
+    /// SUPER-CHIP modern: BNNN adds V[X] (X = NNN's top nibble) instead
+    /// of V0 — GOAL's table "jump to XNN + VX"; 5-quirks' jump test
+    /// (B0xE00 with V0=0x98/VE=0x9C lands on the V5:=1 routine).
     pub jump_base: bool,
     /// SUPER-CHIP: DXY0 draws a 16x16 sprite (32 bytes, left+right byte
     /// per row) instead of the CHIP-8 undefined 0-row draw.
@@ -224,7 +226,11 @@ impl Cpu {
                     0xA000 => self.i = nnn,
                     0xB000 => {
                         self.pc = if self.settings.jump_base {
-                            nnn.wrapping_add(u16::from(self.v[0]))
+                            // SUPER-CHIP modern (GOAL: XNN + VX): the
+                            // top nibble of NNN selects the register —
+                            // 5-quirks' jump test lands B0xE00 (V0=0x98,
+                            // VE=0x9C) on 0xE9C, the V5:=1 routine.
+                            nnn.wrapping_add(u16::from(self.v[((nnn >> 8) & 0xF) as usize]))
                         } else {
                             // CHIP-8: PC = NNN + V0 (chip8-doc.md BNNN, GOAL
                             // quirk table); the target's top nibble is 0, so
