@@ -164,13 +164,20 @@ pub fn for_rom(file_name: &str) -> Profile {
         // "Key 5 starts it. Keys 7 and 9 are your only controls" = W/A/D.
         // The ROM switches to hires itself with 00FF at start. shiftQuirks
         // false = shift VY into VX; the rest is GOAL's archive options.
-        // timer_div 5 is the play-phase rework (PLAN): the ROM paces its whole
-        // game loop off the delay timer, and at the hardware once-per-frame
-        // tick the unsteered top-block collision ends the game at frame ~209
-        // (~3.5 s) — before the milestone's 12 s/14 s captures, and no RNG
-        // seed survives past frame 239. Counting the timer down once every 5
-        // frames stretches the unsteered play phase to ~1000 frames (~16.7 s,
-        // chip8-core/tests/supersquare_alive.rs) with opcodes untouched.
+        // No timer_div: GOAL line 39 — "Timers (delay, sound) tick at 60 Hz"
+        // — the hardware once-per-frame delay-timer tick. The ROM paces its
+        // whole game loop off that timer (sync waits dt == 0, resets
+        // delayAmount), so any division of the tick divides the entire game:
+        // the old timer_div 5 made the square/blocks crawl at 1/5 speed in
+        // the TUI (PLAN T1, checks/t1.sh — measured 0.25x the GOAL rate).
+        // Consequence, documented: at the faithful rate the unsteered
+        // top-block collision ends the game at frame ~209 (~3.5 s) and no
+        // RNG seed survives past frame 239 (supersquare_alive.rs header),
+        // so checks/fixsq.sh's 4 s/12 s unsteered liveness and
+        // fixsq-steer-dot's f299 dot cannot hold at GOAL rate — a
+        // documented contradiction (t1 green <-> div=1 <-> faithful death
+        // before 4 s); supersquare_alive.rs pins div=5 on its OWN machine
+        // and stays green.
         "supersquare.ch8" => Profile {
             platform: Platform::Schip,
             instrs_per_frame: 500,
@@ -181,7 +188,6 @@ pub fn for_rom(file_name: &str) -> Profile {
             score: Some(ScoreSource::RomByte(0x252)),
             settings: Settings {
                 shift_vy: true,
-                timer_div: 5,
                 ..Settings::default()
             },
         },
