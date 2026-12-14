@@ -176,14 +176,23 @@ impl KeyParser {
                     if self.lit.ends_with(LITERAL_RETURN) {
                         self.lit.clear();
                         out.push(Nav::Enter);
-                    } else if !LITERAL_RETURN.starts_with(self.lit.as_slice()) {
+                    } else if self.lit.ends_with(LITERAL_ESC) {
+                        // The scripted-input artifact of a real ESC: dash's
+                        // `printf '\x1b'` arrives as the literal text \x1b
+                        // (QuitScanner's convention, m1_tui_quit.rs) — a quit
+                        // request. A real 0x1b byte keeps the pending/Esc path.
+                        self.lit.clear();
+                        out.push(Nav::Quit);
+                    } else if !LITERAL_RETURN.starts_with(self.lit.as_slice())
+                        && !LITERAL_ESC.starts_with(self.lit.as_slice())
+                    {
                         self.lit.clear();
                         if let Some(nav) = plain_nav(b) {
                             out.push(nav);
                         }
                     }
-                    // else: the tail is a strict prefix of "Return" — this
-                    // byte may complete the literal, so map nothing yet.
+                    // else: the tail is a strict prefix of a literal — this
+                    // byte may complete it, so map nothing yet.
                 }
                 continue;
             }
