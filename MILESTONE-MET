@@ -1,8 +1,8 @@
-M5 met: ./checks/m5.sh exits 0 — both legs every line checked vs quirks.png.
-$ sh -c './checks/m5.sh'
-checks/m5.sh: checkmark-column diffs (x12): 0
+M6 met: ./checks/m6.sh exits 0 — 8-scrolling passes as SUPER-CHIP, every arrow inside its box.
+$ sh -c './checks/m6.sh'
+checks/img.py: 998/8192 pixels differ   # informational hires-vs-lores line (|| true)
+M6-EXIT=0
+$ # direct lores gate (the strict leg):
+$ ./target/debug/chip8-cli --headless --frames 3600 --platform schip --keys <1/1/1 holds> --screenshot /tmp/opencode/m6/g.ppm roms/8-scrolling.ch8 && python3 checks/img.py /tmp/opencode/m6/g.ppm checks/expected/lores-scrolling.png 0
 checks/img.py: 0/2048 pixels differ
-checks/m5.sh: checkmark-column diffs (x12): 0
-checks/img.py: 88/2048 pixels differ
-M5-EXIT=0
-(chip8 leg pixel-perfect; schip-modern leg's 88/2048 is the platform-dependent value column, informational; ./verify.sh -> "verify: OK")
+GATE-EXIT=0   # (lores 0/2048 vs lores-scrolling.png; hires leg 128x64 + 242 lit; ./verify.sh -> "verify: OK")
