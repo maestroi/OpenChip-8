@@ -1,0 +1,6 @@
+M5 prereq rung 3 (XOR VF gate) — item check verbatim, run 2026-12-14:
+
+$ sh -c 'cargo test -p chip8-core --test m5_xor_vf && ./verify.sh'; echo "ITEM-CHECK-EXIT=$?"
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+verify: OK
+ITEM-CHECK-EXIT=0
