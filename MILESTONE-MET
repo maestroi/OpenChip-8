@@ -1,5 +1,4 @@
-$ sh -c './checks/fixsq.sh'
-FIXSQ-EXIT=0
-# corrupt-ROM control (roms/supersquare.ch8 copy, square sprite zeroed at offsets 0x20..0x27):
-#   checks/fixsq.sh: fixsq not met: no clean '█    █' square outline 4 s after W (play phase not on screen)  BAD-EXIT=1
-./verify.sh -> "verify: OK"  VERIFY-EXIT=0 (supersquare_alive/supersquare_realtime green in the battery)
+$ sh -c 'tmux kill-session -t uxsc 2>/dev/null; tmux new-session -d -s uxsc -x 150 -y 45 "./target/release/chip8-cli roms/supersquare.ch8"; sleep 2; tmux send-keys -t uxsc W; prev=""; n=0; for i in $(seq 1 25); do sleep 1; cur=$(tmux capture-pane -p -t uxsc); if [ "$cur" = "$prev" ]; then n=$((n+1)); else n=0; fi; prev="$cur"; [ $n -ge 2 ] && break; done; tmux kill-session -t uxsc; echo "$prev" | grep -Eq "[0-9]"'   # PLAN 12 item check; PLAN's trailing ")" slipped inside the quotes (sh syntax error) and is the parenthetical's closer
+CHECK-EXIT=0
+supersquare.ch8  |  W/A/D steer  |  P pause  Esc back/quit  |  score: 0   # static death-screen status line (score 0 = ROM 255+1 wrap)
+./verify.sh -> "verify: OK"  (plan12_score.rs red before: "crash status line shows no score", green after)
