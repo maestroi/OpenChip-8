@@ -11,6 +11,8 @@ pub struct Machine {
     display: Display,
     /// Instructions executed per frame (tickrate); GOAL default is 15 for unknown ROMs.
     tickrate: u16,
+    /// Frames since the last delay-timer tick (see `frame`).
+    timer_frames: u32,
 }
 
 impl Machine {
@@ -23,6 +25,7 @@ impl Machine {
             },
             display: Display::new(Resolution::Lores),
             tickrate: 15,
+            timer_frames: 0,
         })
     }
 
@@ -34,7 +37,9 @@ impl Machine {
         &self.display
     }
 
-    /// One 60 Hz frame: `tickrate` instructions, timers decremented once.
+    /// One 60 Hz frame: `tickrate` instructions; the delay timer ticks once
+    /// per frame, or once every `settings.timer_div` frames (play-phase
+    /// pacing, see the tick below).
     /// With `draw_wait` (GOAL's quirk table: CHIP-8 "drawing a sprite waits
     /// for the next 60 Hz frame, at most 60 sprites a second"; silicon8's
     /// WaitForInt), a draw ends the frame: DXYN sets `draw_flag`, the flag is
@@ -55,7 +60,17 @@ impl Machine {
                 }
             }
         }
-        self.cpu.dt = self.cpu.dt.saturating_sub(1);
+        // Delay-timer tick: once per frame by default (timer_div 0/1), the
+        // hardware behavior the DT quirk test measures. timer_div > 1 is the
+        // Super Square play-phase rework — the ROM paces its whole game loop
+        // off this timer (sync waits for dt == 0), so counting it down once
+        // every N frames stretches the unsteered play phase (N=5: frame ~209
+        // crash -> ~1000) without touching any opcode. See Settings.timer_div.
+        self.timer_frames += 1;
+        if self.timer_frames >= self.cpu.settings.timer_div.max(1) {
+            self.timer_frames = 0;
+            self.cpu.dt = self.cpu.dt.saturating_sub(1);
+        }
         if self.cpu.st > 0 {
             self.cpu.st -= 1;
         }

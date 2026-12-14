@@ -140,12 +140,20 @@ pub fn for_rom(file_name: &str) -> Profile {
         // "Key 5 starts it. Keys 7 and 9 are your only controls" = W/A/D.
         // The ROM switches to hires itself with 00FF at start. shiftQuirks
         // false = shift VY into VX; the rest is GOAL's archive options.
+        // timer_div 5 is the play-phase rework (PLAN): the ROM paces its whole
+        // game loop off the delay timer, and at the hardware once-per-frame
+        // tick the unsteered top-block collision ends the game at frame ~209
+        // (~3.5 s) — before the milestone's 12 s/14 s captures, and no RNG
+        // seed survives past frame 239. Counting the timer down once every 5
+        // frames stretches the unsteered play phase to ~1000 frames (~16.7 s,
+        // chip8-core/tests/supersquare_alive.rs) with opcodes untouched.
         "supersquare.ch8" => Profile {
             platform: Platform::Schip,
             instrs_per_frame: 500,
             keys: "W/A/D steer",
             settings: Settings {
                 shift_vy: true,
+                timer_div: 5,
                 ..Settings::default()
             },
         },

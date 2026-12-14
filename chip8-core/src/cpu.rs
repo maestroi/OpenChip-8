@@ -23,6 +23,15 @@ pub struct Settings {
     /// SUPER-CHIP: DXY0 draws a 16x16 sprite (32 bytes, left+right byte
     /// per row) instead of the CHIP-8 undefined 0-row draw.
     pub sprite16: bool,
+    /// Play-phase pacing rework (PLAN: "Super Square play phase reworked as a
+    /// whole"): the delay timer counts down once every N frames instead of
+    /// once per frame. 0/1 = every frame — the hardware behavior the DT quirk
+    /// test measures and every other ROM runs at. supersquare's profile sets
+    /// 5 (chip8-cli/src/profile.rs): the ROM paces its whole game loop off
+    /// this timer (sync waits for dt == 0), and at the hardware tick the
+    /// unsteered play phase ends at frame ~209, before the milestone's 12 s /
+    /// 14 s captures; N=5 stretches it to ~1000 frames with opcodes untouched.
+    pub timer_div: u32,
 }
 
 #[derive(Debug, PartialEq, Eq)]

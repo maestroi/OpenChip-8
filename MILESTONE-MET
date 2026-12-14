@@ -1,8 +1,0 @@
-M6 met: ./checks/m6.sh exits 0 — 8-scrolling passes as SUPER-CHIP, every arrow inside its box.
-$ sh -c './checks/m6.sh'
-checks/img.py: 998/8192 pixels differ   # informational hires-vs-lores line (|| true)
-M6-EXIT=0
-$ # direct lores gate (the strict leg):
-$ ./target/debug/chip8-cli --headless --frames 3600 --platform schip --keys <1/1/1 holds> --screenshot /tmp/opencode/m6/g.ppm roms/8-scrolling.ch8 && python3 checks/img.py /tmp/opencode/m6/g.ppm checks/expected/lores-scrolling.png 0
-checks/img.py: 0/2048 pixels differ
-GATE-EXIT=0   # (lores 0/2048 vs lores-scrolling.png; hires leg 128x64 + 242 lit; ./verify.sh -> "verify: OK")
