@@ -57,27 +57,36 @@ size=$(wc -c < "$PPM" | tr -d ' ')
 # 13-byte header ("P6\n64 32\n255\n") + 64*32*3 pixel bytes.
 [ "$size" -ge 6157 ] || fail "screenshot is $size bytes, want >= 6157 (header + 64*32*3 pixels)"
 
-# 5. the TUI quits on Esc and on q (pty legs under script).
-printf '\033' | timeout 20 script -qec "$BIN $ROM" /dev/null >/dev/null 2>&1 || fail "TUI did not quit on Esc"
-printf 'q'    | timeout 20 script -qec "$BIN $ROM" /dev/null >/dev/null 2>&1 || fail "TUI did not quit on q"
-
-# 6. ...and leaves the terminal clean, measured in a real 80x24 tmux pane:
-# after Esc the app is gone (the wrapper's APP-EXITED marker printed) and
-# echo is back on (typed text appears in the capture; a raw terminal would
-# swallow it). script without a tty gives a 0x0 pty here, so tmux carries
-# this leg (CHECKS.md).
+# 5. Esc returns to the ROM list and q quits the TUI (GOAL: "Esc returns to
+# the list; Esc in the list (or q) quits" — the pre-M11 "Esc quits the TUI"
+# premise is refuted; m1-conflict ruling). Measured in a real 80x24 tmux
+# pane: script without a tty gives a 0x0 pty here, so tmux carries these
+# legs (CHECKS.md).
 tmux kill-session -t "$SESSION" 2>/dev/null || true
 tmux new-session -d -s "$SESSION" -x 80 -y 24 "$BIN $ROM; echo APP-EXITED; sleep 30" || fail "tmux new-session failed"
 sleep 1.5
 tmux send-keys -t "$SESSION" Escape || fail "tmux send-keys Escape failed"
 sleep 1.5
-tmux send-keys -t "$SESSION" 'echo TERM-CLEAN' Enter || fail "tmux send-keys echo failed"
-sleep 1
+cap=$(tmux capture-pane -p -t "$SESSION" 2>/dev/null) || fail "tmux capture-pane failed"
+case "$cap" in
+    *APP-EXITED*) fail "Esc quit the TUI instead of returning to the ROM list" ;;
+    *Br8kout*) ;;
+    *) fail "Esc did not return to the ROM list (no list entry in pane)" ;;
+esac
+tmux send-keys -t "$SESSION" q || fail "tmux send-keys q failed"
+sleep 1.5
 cap=$(tmux capture-pane -p -t "$SESSION" 2>/dev/null) || fail "tmux capture-pane failed"
 case "$cap" in
     *APP-EXITED*) ;;
-    *) fail "TUI did not quit on Esc in tmux (no APP-EXITED marker in pane)" ;;
+    *) fail "q did not quit the TUI (no APP-EXITED marker in pane)" ;;
 esac
+
+# 6. ...and leaves the terminal clean: after quitting the app is gone (the
+# wrapper's APP-EXITED marker printed) and echo is back on (typed text
+# appears in the capture; a raw terminal would swallow it).
+tmux send-keys -t "$SESSION" 'echo TERM-CLEAN' Enter || fail "tmux send-keys echo failed"
+sleep 1
+cap=$(tmux capture-pane -p -t "$SESSION" 2>/dev/null) || fail "tmux capture-pane failed"
 case "$cap" in
     *TERM-CLEAN*) ;;
     *) fail "terminal not left clean after quit (echo not restored: no TERM-CLEAN in pane)" ;;
