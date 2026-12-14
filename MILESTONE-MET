@@ -1,3 +1,3 @@
-regression [try-it]: `test -s TRY-IT.md`
-CHECK-EXIT=0
+fix [t1]: `sh -c './checks/t1.sh'`
+T1-EXIT=0 ("t1 met: captures match GOAL-rate frames 100 -> 160 (diffs 0/0), rate 1.00x >= 0.9")
 ./verify.sh -> "verify: OK" VERIFY-EXIT=0
