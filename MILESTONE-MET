@@ -1,5 +1,3 @@
-$ cargo test -p chip8-cli --test m4_exact_map
-test upper_case_keys_light_the_same_cells ... ok
-test each_lower_key_lights_its_exact_goal_digit_cell ... ok
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
-$ ./verify.sh -> verify: OK (VERIFY-EXIT=0)
+regression [try-it]: `test -s TRY-IT.md`
+CHECK-EXIT=0
+./verify.sh -> "verify: OK" VERIFY-EXIT=0
