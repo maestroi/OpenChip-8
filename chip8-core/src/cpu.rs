@@ -78,6 +78,21 @@ impl Cpu {
         }
     }
 
+    /// GOAL's settings table: in clip mode a sprite's START position wraps
+    /// (x mod width, y mod height — 5-quirks' "Should draw at 46,18" for
+    /// (110, 50)) and out-of-bounds pixels then clip; wrap mode wraps every
+    /// pixel instead, so the start passes through unchanged.
+    fn sprite_start(&self, x: usize, y: usize, display: &Display) -> (u16, u16) {
+        if self.settings.clip {
+            (
+                u16::from(self.v[x]) % display.width() as u16,
+                u16::from(self.v[y]) % display.height() as u16,
+            )
+        } else {
+            (u16::from(self.v[x]), u16::from(self.v[y]))
+        }
+    }
+
     /// Fetch and execute one instruction.
     pub fn step(
         &mut self,
@@ -245,18 +260,21 @@ impl Cpu {
                             for (row, byte) in data.iter_mut().enumerate() {
                                 *byte = mem.read(self.i.wrapping_add(row as u16) & 0x0FFF);
                             }
-                            // Draw each row as two 8-wide halves; draw_sprite
-                            // keeps the wrap/clip semantics for x+8 columns.
+                            // Draw each row as two 8-wide halves from the
+                            // sprite's (already start-wrapped) origin; the
+                            // right half is an offset, so it must not be
+                            // wrapped a second time — draw_sprite clips it.
+                            let (sx, sy) = self.sprite_start(x, y, display);
                             for i in 0..16usize {
                                 collision |= display.draw_sprite(
-                                    u16::from(self.v[x]),
-                                    u16::from(self.v[y]) + i as u16,
+                                    sx,
+                                    sy + i as u16,
                                     &data[i * 2..i * 2 + 1],
                                     !self.settings.clip,
                                 );
                                 collision |= display.draw_sprite(
-                                    u16::from(self.v[x]) + 8,
-                                    u16::from(self.v[y]) + i as u16,
+                                    sx + 8,
+                                    sy + i as u16,
                                     &data[i * 2 + 1..i * 2 + 2],
                                     !self.settings.clip,
                                 );
@@ -266,12 +284,9 @@ impl Cpu {
                             for (row, byte) in sprite.iter_mut().take(rows).enumerate() {
                                 *byte = mem.read(self.i.wrapping_add(row as u16) & 0x0FFF);
                             }
-                            collision = display.draw_sprite(
-                                u16::from(self.v[x]),
-                                u16::from(self.v[y]),
-                                &sprite[..rows],
-                                !self.settings.clip,
-                            );
+                            let (sx, sy) = self.sprite_start(x, y, display);
+                            collision =
+                                display.draw_sprite(sx, sy, &sprite[..rows], !self.settings.clip);
                         }
                         self.v[0xF] = collision as u8;
                         self.draw_flag = true;
