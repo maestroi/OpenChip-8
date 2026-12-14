@@ -1,0 +1,10 @@
+DONE — qwenchip-8 CHIP-8 / SUPER-CHIP terminal emulator: all GOAL.md success criteria and ACCEPTANCE.md milestones verified met 2026-12-14, HEAD 35d8d58.
+
+Evidence (run once this session, real output):
+- PLAN.md: 5/5 items `- [x]` (M12, Br8kout score fix, M13 [ux] blind release play, done-gate regression, try-it regression); no `- [ ]` and no `- [!]` items remain.
+- `./verify.sh` -> "verify: OK", VERIFY-EXIT=0: fmt + clippy + all 15 test suites green (chip8-cli: br8kout_score, list_enter, m10_binding, m11_flicker, m11_tui, m1_cli, m1_literal_esc, m1_tui_quit, m1_tui_rowstart, m4_beep_status, m4_exact_map, m4_keys, m7_tui, m8_danm8ku, plan12_score, platform_override; chip8-core: fx0a_carryover, m1, m10_bigsprite, m10_fx0a, m2_draw_rows, m3_core, m5_clipwrap, m5_drawwait, m5_jump, m5_xor_vf, m6_scroll, m8_bnnn, m9_hires, m9_stack, supersquare_alive, supersquare_realtime).
+- `/home/openloop/.local/bin/openloop gate` -> "gate: every acceptance check passes", GATE-EXIT=0 (runs every acceptance check from PLAN.md/ACCEPTANCE.md, including the done-gate command and the m1–m12 checks scripts).
+- MILESTONE-MET present; M1–M13 closed per PLAN.md and NOTES.md QA-PASS entries (m5 chip8 leg 0/2048 vs quirks.png, schip leg 88/2048 documented as the platform-dependent value column; m6 hires 998/8192 and m9 title 4907/8192 residuals documented in CHECKS.md as informational).
+- GOAL.md "Success looks like" 1–6 each covered by a check: Br8kout play + visible score (br8kout_score, MILESTONE-MET check), Danm8ku (m8 tests + TRY-IT step), Super Square hires play (supersquare_alive/realtime, fixsq.sh via gate), Binding of COSMAC (m10_binding, m9 tests), test ROM pass screens (m2/m3/m4/m5/m6 checks in gate), headless `--screenshot` mode (m1_cli PPM tests).
+- TRY-IT.md non-empty (`test -s TRY-IT.md` item [x], re-run by QA per NOTES.md).
+- Working tree clean at HEAD 35d8d58.
