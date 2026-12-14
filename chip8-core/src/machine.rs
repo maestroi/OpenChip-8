@@ -35,6 +35,12 @@ impl Machine {
     }
 
     /// One 60 Hz frame: `tickrate` instructions, timers decremented once.
+    /// With `draw_wait` (GOAL's quirk table: CHIP-8 "drawing a sprite waits
+    /// for the next 60 Hz frame, at most 60 sprites a second"; silicon8's
+    /// WaitForInt), a draw ends the frame: DXYN sets `draw_flag`, the flag is
+    /// consumed here whatever the quirk, and the frame's remaining instruction
+    /// budget is dropped — one sprite per frame, timer ticking once between
+    /// draws.
     pub fn frame(&mut self, keys: &[bool; KEY_COUNT]) -> Result<(), Halt> {
         // FX0A carry-over lives only within the frame of the release that
         // finished a wait (cpu.fx0a_release); clear it so a later wait never
@@ -42,6 +48,12 @@ impl Machine {
         self.cpu.fx0a_release = None;
         for _ in 0..self.tickrate {
             self.cpu.step(&mut self.mem, &mut self.display, keys)?;
+            if self.cpu.draw_flag {
+                self.cpu.draw_flag = false;
+                if self.cpu.settings.draw_wait {
+                    break;
+                }
+            }
         }
         self.cpu.dt = self.cpu.dt.saturating_sub(1);
         if self.cpu.st > 0 {
