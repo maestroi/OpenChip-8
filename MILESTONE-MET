@@ -1,5 +1,4 @@
-CHECK: ./checks/m12.sh (M12 "Done means", conformed — CI/release workflows, README, CHANGELOG, verify green)
-RUN: sh -c './checks/m12.sh'; echo "M12-EXIT=$?"
-OUT: checks/m12.sh: actionlint not installed (YAML parse is the local bar)
-OUT: M12-EXIT=0
-OUT: ./verify.sh -> verify: OK (VERIFY-EXIT=0); commit 98564cf README.md platforms section only
+sh -c 'tmux kill-session -t uxbr 2>/dev/null; tmux new-session -d -s uxbr -x 100 -y 40 "./target/release/chip8-cli roms/br8kout.ch8"; sleep 3; c=$(tmux capture-pane -p -t uxbr); tmux kill-session -t uxbr; echo "$c" | grep -Eq "score[^0-9]*[0-9]"'
+CHECK-EXIT=0
+3-s capture status line: br8kout.ch8  |  A/D paddle  |  P pause  Esc back/quit  |  score: 6
+Live during play: score: 6 (3 s) -> 55 (11 s) -> 72 (21 s); cargo test -p chip8-cli --test br8kout_score -> 1 passed (red before the fix); ./verify.sh -> verify: OK
