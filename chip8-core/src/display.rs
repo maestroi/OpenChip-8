@@ -107,16 +107,58 @@ impl Display {
         }
     }
 
-    /// Shift the whole screen down by n pixels (SUPER-CHIP 00CN); top n rows wrap to the bottom.
+    /// SUPER-CHIP 00CN: shift the whole screen down by n pixels. Scrolls
+    /// never wrap (SuperChip.md): the top n rows become blank and rows
+    /// past the bottom edge are lost.
     pub fn scroll_down(&mut self, n: usize) {
         let (w, h) = (self.width(), self.height());
-        if n == 0 || n >= h {
+        if n == 0 {
             return;
         }
         let mut next = vec![false; w * h];
         for y in 0..h {
-            for x in 0..w {
-                next[((y + n) % h) * w + x] = self.pixels[y * w + x];
+            let ty = y + n;
+            if ty < h {
+                for x in 0..w {
+                    next[ty * w + x] = self.pixels[y * w + x];
+                }
+            }
+        }
+        self.pixels = next;
+    }
+
+    /// SUPER-CHIP 00FB: shift the whole screen right by n pixels; the
+    /// left n columns become blank and columns past the right edge are
+    /// lost (scrolls never wrap).
+    pub fn scroll_right(&mut self, n: usize) {
+        let (w, h) = (self.width(), self.height());
+        if n == 0 {
+            return;
+        }
+        let mut next = vec![false; w * h];
+        for x in 0..w {
+            let tx = x + n;
+            if tx < w {
+                for y in 0..h {
+                    next[y * w + tx] = self.pixels[y * w + x];
+                }
+            }
+        }
+        self.pixels = next;
+    }
+
+    /// SUPER-CHIP 00FC: shift the whole screen left by n pixels; the
+    /// right n columns become blank and columns past the left edge are
+    /// lost (scrolls never wrap).
+    pub fn scroll_left(&mut self, n: usize) {
+        let (w, h) = (self.width(), self.height());
+        if n == 0 {
+            return;
+        }
+        let mut next = vec![false; w * h];
+        for x in n..w {
+            for y in 0..h {
+                next[y * w + (x - n)] = self.pixels[y * w + x];
             }
         }
         self.pixels = next;

@@ -35,9 +35,12 @@ command -v python3 >/dev/null 2>&1 || fail "python3 not installed"
 
 cargo build --workspace >/dev/null 2>&1 || fail "cargo build --workspace failed"
 
-# menu: 1 (SUPER-CHIP) then 1 (lores) then 1 (modern) / 2 (hires).
-printf '10 1 press\n16 1 release\n30 1 press\n36 1 release\n50 1 press\n56 1 release\n' > "$DIR/lores.keys"
-printf '10 1 press\n16 1 release\n30 2 press\n36 2 release\n'                          > "$DIR/hires.keys"
+# menu: 1 (SUPER-CHIP) then 1 (lores) then 1 (modern) / 2 (hires). The
+# menu's scan loop only starts after the opening draw and each choice waits
+# for a RELEASE, so a 6-frame hold is gone before it is sampled (same fix
+# the M5 item applied to m5.sh); >=90-frame holds reach the test screen.
+printf '10 1 press\n100 1 release\n120 1 press\n210 1 release\n230 1 press\n320 1 release\n' > "$DIR/lores.keys"
+printf '10 1 press\n100 1 release\n120 2 press\n210 2 release\n'                             > "$DIR/hires.keys"
 
 err=$("$BIN" --headless --frames 3600 --platform schip --keys "$DIR/lores.keys" \
         --screenshot "$DIR/lores.ppm" "$ROM" 2>&1) ||

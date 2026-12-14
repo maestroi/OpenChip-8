@@ -108,6 +108,12 @@ impl Cpu {
             0x00E0 => display.clear(),
             0x00FF => display.set_resolution(Resolution::Hires),
             0x00FE => display.set_resolution(Resolution::Lores),
+            // SUPER-CHIP scrolls (GOAL line 21): 00CN down N, 00FB right
+            // 4, 00FC left 4 — never wrapping, blank edge left behind
+            // (SuperChip.md); 8-scrolling measures exactly these distances.
+            0x00C0..=0x00CF => display.scroll_down((opcode & 0x000F) as usize),
+            0x00FB => display.scroll_right(4),
+            0x00FC => display.scroll_left(4),
             0x00EE => {
                 if self.sp == 0 {
                     return Err(Halt::StackUnderflow);
