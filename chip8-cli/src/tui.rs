@@ -1,6 +1,7 @@
 //! TUI: no-args opens the full-screen ROM list; arrows + Enter play a game
 //! drawn in half-blocks, centred, with one status line (ROM name, the game's
-//! keys, `P pause  Esc back/quit`, `♪ beep` while the sound timer runs).
+//! keys, `P pause  Esc back/quit`, `♪ beep` while the sound timer runs, and
+//! `score: N` for ROMs whose profile names a score byte).
 //! GOAL: Esc returns to the list; Esc in the list (or `q`) quits and leaves
 //! the terminal exactly as it was (cursor visible, echo on).
 
@@ -501,11 +502,17 @@ fn render_game(s: &mut String, game: &Game, cols: usize, rows: usize) {
         }
         s.push_str("\x1b[K");
     }
-    let mut status = format!(
-        "{}  |  {}  |  P pause  Esc back/quit",
-        game.name,
-        profile::for_rom(&game.name).keys
-    );
+    let prof = profile::for_rom(&game.name);
+    let mut status = format!("{}  |  {}  |  P pause  Esc back/quit", game.name, prof.keys);
+    // PLAN item 12: ROMs with a score byte show it as readable text here —
+    // Super Square's crash screen otherwise has no score anywhere on screen
+    // (its own drawScore FX30 glyphs are pixels, not pane text).
+    if let Some(addr) = prof.score_addr {
+        status.push_str(&format!(
+            "  |  score: {}",
+            game.machine.mem.data[addr as usize]
+        ));
+    }
     if game.machine.cpu.st > 0 {
         status.push_str("  |  ♪ beep");
     }

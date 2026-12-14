@@ -20,6 +20,12 @@ pub struct Profile {
     /// One-line how-to for the TUI status line (GOAL: the status shows the
     /// game's keys); the keypad map itself is the shared COSMAC one.
     pub keys: &'static str,
+    /// RAM address of the ROM's score byte, shown on the TUI status line
+    /// (PLAN item 12: Super Square's crash screen must show the final score
+    /// as readable text; the ROM's own drawScore draws FX30 bighex glyphs
+    /// that never reach the pane as text). `None` = ROM keeps no score byte
+    /// at a known address.
+    pub score_addr: Option<u16>,
     /// Quirk settings for this ROM's machine.
     pub settings: Settings,
 }
@@ -106,6 +112,7 @@ pub fn for_rom(file_name: &str) -> Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 7,
             keys: "A/D paddle",
+            score_addr: None,
             settings: Settings {
                 shift_vy: true,
                 ..Settings::default()
@@ -119,6 +126,7 @@ pub fn for_rom(file_name: &str) -> Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 60,
             keys: "any key",
+            score_addr: None,
             settings: Settings::default(),
         },
         // Danm8ku runs at programs.json's tickrate (GOAL.md: "1000
@@ -131,6 +139,7 @@ pub fn for_rom(file_name: &str) -> Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 1000,
             keys: "W/A/S/D ship",
+            score_addr: None,
             settings: Settings {
                 shift_vy: true,
                 ..Settings::default()
@@ -151,6 +160,10 @@ pub fn for_rom(file_name: &str) -> Profile {
             platform: Platform::Schip,
             instrs_per_frame: 500,
             keys: "W/A/D steer",
+            // ROM `: score` data byte: reset stores 255 there (`A252 60FF
+            // F055`), makePattern adds 1 per spawn, drawScore BCDs it —
+            // 0 at the first crash (255 + 1 wraps; death screen "000").
+            score_addr: Some(0x252),
             settings: Settings {
                 shift_vy: true,
                 timer_div: 5,
@@ -166,6 +179,7 @@ pub fn for_rom(file_name: &str) -> Profile {
             platform: Platform::Schip,
             instrs_per_frame: 1000,
             keys: "W/A/S/D move, F fire",
+            score_addr: None,
             settings: Settings {
                 shift_vy: true,
                 clip: true,
@@ -180,6 +194,7 @@ pub fn for_rom(file_name: &str) -> Profile {
             platform: Platform::Chip8,
             instrs_per_frame: 15,
             keys: "123C/456D/789E/A0BF",
+            score_addr: None,
             settings: Settings::default(),
         },
     }
