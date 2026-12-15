@@ -1,0 +1,23 @@
+# ACCEPTANCE — XO-CHIP for chip8-cli (GOAL.md, read 2026-12-15)
+
+## What the goal is about
+- `chip8-cli` = the terminal emulator in this repo (workspace `chip8-core` + `chip8-cli`); the goal adds Octo's XO-CHIP: two colour planes, 64 KB memory / 16-bit I, scroll-up, FN75/FN85 flag registers, pattern-buffer sound. [known: GOAL.md; no `xochip` string anywhere in src/ yet — grep run]
+- Existing games that must keep playing unchanged: `roms/br8kout.ch8` (Br8kout, brick-breaker, CHIP-8), `roms/danm8ku.ch8` (Danm8ku, mahjong-solitaire, CHIP-8), `roms/supersquare.ch8` (Super Square, SUPER-CHIP), `roms/binding.ch8` (The Binding of COSMAC, SUPER-CHIP). [known: files in roms/; names from GOAL.md]
+- Test inputs with known pass screens: `roms/1-chip8-logo.ch8`…`7-beep.ch8` (logo, IBM logo, corax+, flags, quirks, keypad, beep) and `roms/8-scrolling.ch8`, from Timendus's chip8-test-suite; each must show its documented pass screen and now also as XO-CHIP (5-quirks option `3`, 8-scrolling options `4`/`5`). [known: files present, headers read via xxd; suite from GOAL/REFERENCES]
+- `roms/chickenScratch.ch8` — Chicken Scratch (John Earnest, Octojam 7, XO-CHIP, hires): a chicken pecks seeds in a maze; E starts, W A S D move, E pecks, Q locates; brown/orange on a pinkish `#D5A08C` background. NOT in roms/ yet. [known: GOAL.md + ls; look of a frame only from GOAL text]
+- `roms/skyward.ch8` — Skyward (tann/Jackie Kircher, Octojam 3, XO-CHIP, hires): platformer, Amy climbs; 1 starts, A/D move, W jumps (again mid-air = double jump), S throws a spear (up to 3); dark `#121212` screen. NOT in roms/ yet. [known: GOAL.md + ls]
+
+## Milestones (each adds one observable thing, in build order)
+M1: `--platform xochip` accepted (with `chip8`/`schip`); an unknown ROM runs grey (bg black, plane1 light grey, plane2 dark grey, both white) at 1000 instr/frame; headless still writes a P6 PPM. Check: `./target/release/chip8-cli --headless --frames 60 --platform xochip --screenshot o.ppm roms/7-beep.ch8` → exit 0, first line `P6`, size 64 32; bad platform name = one error line, exit 1. [known: GOAL.md]
+M2: 5-quirks passes as XO-CHIP: at its menu option `3` (XO-CHIP) is picked (exact key: likely hex `3` = keyboard E — [unsure]); the screen shows every quirk line checked, matching `checks/expected/quirks.png`. Check: headless run with `--keys` pressing 3, then `python3 checks/img.py out.ppm checks/expected/quirks.png <diff>`. [known: reference local]
+M3: 8-scrolling passes as XO-CHIP lores (option `4`) and hires (option `5`): every arrow fully inside its box; lores matches `checks/expected/lores-scrolling.png`, hires matches the suite's `hires-scrolling.png` (fetch it into checks/expected/ first — not cached locally). [known: REFERENCES.md lists the URL]
+M4: Chicken Scratch plays in colour: listed in the ROM list as platform XO-CHIP; its title card matches `title-card.png` (fetch — not cached); E starts, W A S D move the chicken through the maze in the game's brown/orange palette on its background, as `gameplay.gif` shows. Check: headless `--keys` script (e, then wasd taps) → PPM 128x64, compare layout to the fetched references. [known: refs not local]
+M5: Skyward plays in colour: 1 starts, A/D move Amy, W double-jumps, S throws spears; screen matches `skyward.png` in layout (fetch). Check: headless `--keys` script → PPM 128x64, compare. [known]
+M6: Sound: `--wav out.wav` writes 16-bit mono WAV; the spec example (pattern `00 00 FF FF` x4 at pitch 247) measures 1756.25 Hz ±1% from the WAV (formula 4000·2^((pitch−64)/48)); the TUI status line shows the `♪` marker while the buzzer plays. [known: GOAL.md]
+M7: Done means: CI green (build, tests, clippy, fmt) including headless XO-CHIP checks; README gains an XO-CHIP section (platform, colours, both games' keys, `--wav`); Cargo.toml version bumps to next minor and a `v*` tag matches it — the release itself is published by a person, not by this repo. [known: GOAL.md]
+
+## Ground truth outside the code
+- Local reference screens: `checks/expected/` (corax+.png, flags.png, ibm-logo.png, lores-scrolling.png, quirks.png, square.png, title.gif); `checks/img.py` decodes and diffs them. [known: ls + checks/README]
+- Not local, fetch via REFERENCES.md URLs: hires-scrolling.png, quirks.png (same as cached), title-card.png, gameplay.gif, skyward.png, plus XO-ChipSpecification.md and chip8Archive `programs.json` (per-game options/tickrate/colours — values quoted in GOAL.md lines 24–26). [known]
+- Documented audio vector: pitch 247, pattern `00 00 FF FF` x4 → period 32 samples → 1756.25 Hz ±1%. [known: GOAL.md]
+- Prior goal (keypad map `123C/456D/789E/A0BF`, Esc→list semantics): `goals/01-a-chip-8-and-super-chip-emulat/`. [known: ls]
