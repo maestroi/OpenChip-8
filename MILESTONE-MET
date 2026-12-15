@@ -1,0 +1,5 @@
+sh -c './checks/xo1.sh'
+checks/xo1.sh: distinct colours: ['#000000', '#AAAAaa']
+XO1-RC=0
+./verify.sh -> "verify: OK"  VERIFY-RC=0
+cargo test -p chip8-cli --test xochip_skeleton -> 4 passed (red on the pre-M1 build: "unknown platform \"xochip\"")

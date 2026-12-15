@@ -43,7 +43,12 @@ pub fn run_headless(
         machine.frame(&keys).map_err(|h| format!("halted: {h:?}"))?;
     }
     if let Some(out) = screenshot {
-        write_ppm(out, machine.display()).map_err(|e| format!("cannot write screenshot: {e}"))?;
+        let res = if profile.platform == profile::Platform::Xochip {
+            write_ppm_xochip(out, machine.display())
+        } else {
+            write_ppm(out, machine.display())
+        };
+        res.map_err(|e| format!("cannot write screenshot: {e}"))?;
     }
     Ok(())
 }
@@ -105,13 +110,31 @@ fn rom_name(rom: &Path) -> String {
 
 /// PPM (P6, binary) writer: header + one RGB triple per pixel, white on black.
 pub fn write_ppm(path: &Path, display: &chip8_core::Display) -> std::io::Result<()> {
+    write_ppm_colours(path, display, [255, 255, 255], [0, 0, 0])
+}
+
+/// XO-CHIP screenshot: the GOAL line 27 grey palette for unknown XO-CHIP
+/// ROMs — background black, plane 1 light grey. M1 renders the single
+/// (default, FN01-less) plane; plane 2 dark grey and both-white need M2's
+/// plane selection and are unreachable until then. The exact greys are the
+/// implementation's choice (the spec leaves colours to the implementation).
+pub fn write_ppm_xochip(path: &Path, display: &chip8_core::Display) -> std::io::Result<()> {
+    write_ppm_colours(path, display, [170, 170, 170], [0, 0, 0])
+}
+
+fn write_ppm_colours(
+    path: &Path,
+    display: &chip8_core::Display,
+    on: [u8; 3],
+    off: [u8; 3],
+) -> std::io::Result<()> {
     let mut file = File::create(path)?;
     writeln!(file, "P6\n{} {}\n255", display.width(), display.height())?;
     let mut buf = Vec::with_capacity(display.width() * display.height() * 3);
     for y in 0..display.height() {
         for x in 0..display.width() {
-            let v = if display.get(x, y) { 255 } else { 0 };
-            buf.extend_from_slice(&[v, v, v]);
+            let px = if display.get(x, y) { on } else { off };
+            buf.extend_from_slice(&px);
         }
     }
     file.write_all(&buf)

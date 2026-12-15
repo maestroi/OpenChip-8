@@ -2,6 +2,7 @@
 .m1-tmp/
 .m4-tmp/
 .m5-tmp/
+.xo1-tmp/
 __pycache__/
 # openloop: build output, caches and debug dumps never belong in git
 node_modules/

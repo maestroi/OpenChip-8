@@ -10,6 +10,12 @@ use chip8_core::Settings;
 pub enum Platform {
     Chip8,
     Schip,
+    /// XO-CHIP (Octo's extension). M1 (walking skeleton): the platform is
+    /// accepted and mapped end to end — GOAL line 27's unknown-ROM profile
+    /// (1000 instr/frame, grey palette, XO-CHIP quirk set). The instruction
+    /// set itself (planes, FN75/FN85, FN01, 5XY2/5XY3, 00DN, F000) lands in
+    /// M2.
+    Xochip,
 }
 
 /// Where the TUI status line's `score: N` comes from (PLAN item 12 gave
@@ -58,8 +64,9 @@ pub fn platform_from_name(name: &str) -> Result<Platform, String> {
     match name {
         "chip8" => Ok(Platform::Chip8),
         "schip" => Ok(Platform::Schip),
+        "xochip" => Ok(Platform::Xochip),
         other => Err(format!(
-            "unknown platform {other:?}: expected chip8 or schip"
+            "unknown platform {other:?}: expected chip8, schip or xochip"
         )),
     }
 }
@@ -93,6 +100,14 @@ pub fn platform_settings(platform: Platform) -> Settings {
             jump_base: true,
             ..Settings::default()
         },
+        // XO-CHIP (GOAL line 23, what 5-quirks.8o expects when `3` is
+        // picked): 8XY6/8XYE shift VY into VX; everything else the default
+        // quirk set — VF left alone, I advances, sprites do not wait for the
+        // frame, edge sprites wrap, BNNN = NNN + V0.
+        Platform::Xochip => Settings {
+            shift_vy: true,
+            ..Settings::default()
+        },
     }
 }
 
@@ -112,6 +127,12 @@ pub fn for_rom_override(file_name: &str, platform: Option<Platform>) -> Profile 
                 sprite16,
                 ..platform_settings(p)
             };
+            if p == Platform::Xochip {
+                // GOAL line 27: unknown XO-CHIP ROMs run at 1000 instructions
+                // per frame (the `--platform xochip` rate, not the per-ROM
+                // default's).
+                profile.instrs_per_frame = 1000;
+            }
             profile
         }
     }

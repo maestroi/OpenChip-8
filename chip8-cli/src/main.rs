@@ -15,7 +15,7 @@ OPTIONS:
     --headless              run without a terminal; write --screenshot and exit
     --frames N              frames (60 Hz ticks) to run headless [default: 60]
     --screenshot PATH       write the final framebuffer as a P6 PPM
-    --platform NAME         chip8 | schip (default: per-ROM profile)
+    --platform NAME         chip8 | schip | xochip (default: per-ROM profile)
     --keys PATH             scripted key file: one '<frame> <key> press|release' per line
     -h, --help              print this help
 
