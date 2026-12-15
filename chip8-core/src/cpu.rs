@@ -212,7 +212,7 @@ impl Cpu {
                         // postincrement (Octo: dist = |x - y|, writing
                         // v[x + z] or v[x - z]).
                         2 => {
-                            let dist = if x >= y { x - y } else { y - x };
+                            let dist = x.abs_diff(y);
                             for z in 0..=dist {
                                 let src = if x >= y { x - z } else { x + z };
                                 mem.write(self.i.wrapping_add(z as u16), self.v[src]);
@@ -221,7 +221,7 @@ impl Cpu {
                         // XO-CHIP 5XY3 "load vx - vy": the same range back
                         // into registers, I unchanged.
                         3 => {
-                            let dist = if x >= y { x - y } else { y - x };
+                            let dist = x.abs_diff(y);
                             for z in 0..=dist {
                                 let dst = if x >= y { x - z } else { x + z };
                                 self.v[dst] = mem.read(self.i.wrapping_add(z as u16));
