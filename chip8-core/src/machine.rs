@@ -13,6 +13,12 @@ pub struct Machine {
     tickrate: u16,
     /// Frames since the last delay-timer tick (see `frame`).
     timer_frames: u32,
+    /// Buzzer samples collected while `audio_capture` is on (the CLI's
+    /// `--wav`); drained with `take_audio`.
+    audio_out: Vec<i16>,
+    /// Collect buzzer samples every frame (off = the TUI, which marks sound
+    /// with the ♪ status marker and plays no audio over SSH).
+    audio_capture: bool,
 }
 
 impl Machine {
@@ -26,6 +32,8 @@ impl Machine {
             display: Display::new(Resolution::Lores),
             tickrate: 15,
             timer_frames: 0,
+            audio_out: Vec::new(),
+            audio_capture: false,
         })
     }
 
@@ -76,8 +84,28 @@ impl Machine {
             self.cpu.dt = self.cpu.dt.saturating_sub(1);
         }
         if self.cpu.st > 0 {
+            // Buzzer: pump the pattern buffer at the playback rate while the
+            // sound timer is above zero (capture on = the CLI's --wav); the
+            // position resets when the timer reaches 0 (below), never before.
+            if self.audio_capture {
+                self.cpu.audio.pump(&mut self.audio_out);
+            }
             self.cpu.st -= 1;
+            if self.cpu.st == 0 {
+                self.cpu.audio.reset();
+            }
         }
         Ok(())
+    }
+
+    /// Turn buzzer sample collection on/off (default off: the TUI marks
+    /// sound with ♪ and plays nothing over SSH).
+    pub fn set_audio_capture(&mut self, on: bool) {
+        self.audio_capture = on;
+    }
+
+    /// Drain the buzzer samples collected since the last drain.
+    pub fn take_audio(&mut self) -> Vec<i16> {
+        std::mem::take(&mut self.audio_out)
     }
 }

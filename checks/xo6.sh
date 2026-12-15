@@ -9,7 +9,7 @@
 #   so the gate assembles the spec's exact byte sequence as the test vector:
 #     0x200: A280  I := 0x280        0x204: 60F7  V0 := 247
 #     0x202: F002  audio := mem[I..] 0x206: F03A  pitch := V0
-#     0x208: 607F  V0 := 127         0x20A: F015  st := V0 (~2.1 s of buzzer)
+#     0x208: 607F  V0 := 127         0x20A: F018  st := V0 (~2.1 s of buzzer)
 #     0x20C: 120C  loop              0x280: 00 00 FF FF (x4)
 #   and the TUI status line must show the ♪ marker while the buzzer plays
 #   (and not after it ends).
@@ -53,7 +53,9 @@ code = bytes([
     0x60, 0xF7,   # V0 := 247
     0xF0, 0x3A,   # pitch := V0
     0x60, 0x7F,   # V0 := 127
-    0xF0, 0x15,   # st := V0 (127 frames ~ 2.1 s of buzzer)
+    0xF0, 0x18,   # st := V0 (127 frames ~ 2.1 s of buzzer; F018 is the
+                  # sound timer — Octo `case 0x18: buzzTimer(st)`; F015 is
+                  # the delay timer, which this ROM does not use)
     0x12, 0x0C,   # loop: JP 0x20C (self)
 ])
 rom = bytearray(0x90)

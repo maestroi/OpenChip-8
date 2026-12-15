@@ -1,5 +1,6 @@
 //! CPU: V registers, I, PC, stack, timers; decode + execute of the base CHIP-8 instruction set.
 
+use crate::audio::Audio;
 use crate::display::{Display, Resolution};
 use crate::keys::KEY_COUNT;
 use crate::memory::{Memory, ROMSTART};
@@ -79,6 +80,8 @@ pub struct Cpu {
     pub key_reads: u16,
     /// The subset of `key_reads` read as pressed.
     pub key_reads_pressed: u16,
+    /// XO-CHIP buzzer: pattern buffer + pitch + playback position (audio.rs).
+    pub audio: Audio,
 }
 
 impl Default for Cpu {
@@ -105,6 +108,7 @@ impl Cpu {
             settings: Settings::default(),
             key_reads: 0,
             key_reads_pressed: 0,
+            audio: Audio::default(),
         }
     }
 
@@ -425,7 +429,18 @@ impl Cpu {
                         // `plane = x & 3`): select which drawing planes the
                         // clear/sprite/scroll instructions act on.
                         0x01 => display.set_plane((x as u8) & 0x3),
+                        // XO-CHIP F002 "audio": copy 16 bytes at I into the
+                        // pattern buffer (a copy — later memory writes do not
+                        // change it; Octo: `audio = m.read(i, 16)`).
+                        0x02 => {
+                            for j in 0..16 {
+                                self.audio.pattern[j] = mem.read(self.i.wrapping_add(j as u16));
+                            }
+                        }
                         0x07 => self.v[x] = self.dt,
+                        // XO-CHIP FX3A "pitch := vx": the pattern-buffer
+                        // playback rate becomes 4000*2^((vx-64)/48) Hz.
+                        0x3A => self.audio.pitch = self.v[x],
                         0x0A => {
                             // Wait for a key, finishing on RELEASE (GOAL line
                             // 44): latch the first held key, stall (re-execute)
@@ -468,7 +483,15 @@ impl Cpu {
                             }
                         }
                         0x15 => self.dt = self.v[x],
-                        0x18 => self.st = self.v[x],
+                        0x18 => {
+                            self.st = self.v[x];
+                            // the buzzer timer set directly to 0 resets the
+                            // playback position (spec, "Audio"); setting it
+                            // above zero does not.
+                            if self.st == 0 {
+                                self.audio.reset();
+                            }
+                        }
                         0x1E => self.i = self.i.wrapping_add(u16::from(self.v[x])),
                         0x29 => self.i = crate::memory::FONTSTART + 5 * u16::from(self.v[x] & 0x0F),
                         0x33 => {

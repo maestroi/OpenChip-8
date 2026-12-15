@@ -15,6 +15,7 @@ OPTIONS:
     --headless              run without a terminal; write --screenshot and exit
     --frames N              frames (60 Hz ticks) to run headless [default: 60]
     --screenshot PATH       write the final framebuffer as a P6 PPM
+    --wav PATH              write the buzzer's output as a 16-bit mono WAV
     --platform NAME         chip8 | schip | xochip (default: per-ROM profile)
     --keys PATH             scripted key file: one '<frame> <key> press|release' per line
     -h, --help              print this help
@@ -37,6 +38,7 @@ struct Args {
     headless: bool,
     frames: u32,
     screenshot: Option<PathBuf>,
+    wav: Option<PathBuf>,
     keys: Option<PathBuf>,
     platform: Option<String>,
 }
@@ -47,6 +49,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
         headless: false,
         frames: 60,
         screenshot: None,
+        wav: None,
         keys: None,
         platform: None,
     };
@@ -71,6 +74,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
                     .map_err(|_| "--frames needs a number")?
             }
             "--screenshot" => out.screenshot = Some(value("--screenshot")?.into()),
+            "--wav" => out.wav = Some(value("--wav")?.into()),
             "--keys" => out.keys = Some(value("--keys")?.into()),
             "--platform" => out.platform = Some(value("--platform")?),
             other => {
@@ -124,8 +128,13 @@ fn main() -> ExitCode {
                     args.keys.as_deref(),
                     args.screenshot.as_deref(),
                     platform,
+                    args.wav.as_deref(),
                 )
             } else {
+                if args.wav.is_some() {
+                    eprintln!("error: --wav needs --headless");
+                    return ExitCode::FAILURE;
+                }
                 chip8_cli::run_tui(Some(&r))
             }
         }

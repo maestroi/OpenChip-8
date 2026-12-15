@@ -13,7 +13,8 @@ use crate::tui::key_index;
 type KeyEvents = Vec<(u32, usize, bool)>;
 
 /// Run `frames` 60 Hz frames of `rom`, optionally scripting keys, writing the
-/// final framebuffer as a PPM. `platform` is the CLI `--platform` override:
+/// final framebuffer as a PPM and (with `wav`) the buzzer's pattern-buffer
+/// output as a 16-bit mono WAV. `platform` is the CLI `--platform` override:
 /// it wins over the per-ROM profile default (GOAL line 38).
 pub fn run_headless(
     rom: &Path,
@@ -21,6 +22,7 @@ pub fn run_headless(
     keys_file: Option<&Path>,
     screenshot: Option<&Path>,
     platform: Option<profile::Platform>,
+    wav: Option<&Path>,
 ) -> Result<(), String> {
     let events = match keys_file {
         Some(p) => parse_keys_script(p)?,
@@ -31,6 +33,9 @@ pub fn run_headless(
     let mut machine = Machine::new(&bytes, profile.settings())
         .map_err(|e| format!("bad rom {}: {e:?}", rom.display()))?;
     machine.set_tickrate(profile.instrs_per_frame);
+    if wav.is_some() {
+        machine.set_audio_capture(true);
+    }
     let mut keys = [false; 16];
     for f in 0..frames {
         // Events for this frame apply before the frame runs; keys stay held
@@ -41,6 +46,14 @@ pub fn run_headless(
             }
         }
         machine.frame(&keys).map_err(|h| format!("halted: {h:?}"))?;
+    }
+    if let Some(out) = wav {
+        // The buzzer's pattern-buffer output at its playback rate (the WAV's
+        // sample rate is 4000*2^((pitch-64)/48), the tone the spec example
+        // measures); silence where the pattern buffer is zeroes.
+        let samples = machine.take_audio();
+        let rate = machine.cpu.audio.playback_rate();
+        write_wav(out, &samples, rate).map_err(|e| format!("cannot write wav: {e}"))?;
     }
     if let Some(out) = screenshot {
         // The ROM's own palette when it has one (programs.json colours —
@@ -112,6 +125,31 @@ fn rom_name(rom: &Path) -> String {
     rom.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default()
+}
+
+/// WAV (RIFF/WAVE, PCM) writer: 16-bit mono at `rate` Hz, one little-endian
+/// i16 per sample — GOAL line 44's "the WAV writer is a few lines of std".
+fn write_wav(path: &Path, samples: &[i16], rate: f64) -> std::io::Result<()> {
+    let rate = rate.round() as u32;
+    let data_len = (samples.len() * 2) as u32;
+    let mut buf = Vec::with_capacity(46 + data_len as usize);
+    buf.extend_from_slice(b"RIFF");
+    buf.extend_from_slice(&(36 + data_len).to_le_bytes());
+    buf.extend_from_slice(b"WAVE");
+    buf.extend_from_slice(b"fmt ");
+    buf.extend_from_slice(&16u32.to_le_bytes()); // fmt chunk size
+    buf.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    buf.extend_from_slice(&1u16.to_le_bytes()); // mono
+    buf.extend_from_slice(&rate.to_le_bytes());
+    buf.extend_from_slice(&(rate * 2).to_le_bytes()); // byte rate
+    buf.extend_from_slice(&2u16.to_le_bytes()); // block align
+    buf.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
+    buf.extend_from_slice(b"data");
+    buf.extend_from_slice(&data_len.to_le_bytes());
+    for s in samples {
+        buf.extend_from_slice(&s.to_le_bytes());
+    }
+    std::fs::write(path, buf)
 }
 
 /// PPM (P6, binary) writer: header + one RGB triple per pixel, white on black.
