@@ -1,4 +1,1 @@
-printf 'sleep 1.5\nscreen /tmp/opencode/ux80.txt\nkey q\nended\n' | /home/openloop/.local/bin/openloop play --size 80x35 -- ./target/release/chip8-cli roms/skyward.ch8 && grep -q 'press 1' /tmp/opencode/ux80.txt
-play: 4 steps passed
-CHECK-EXIT=0  (ux80.txt line 35: "skyward.ch8  |  press 1 to start, WASD move  |  P pause  Esc back/quit")
-./verify.sh -> "verify: OK"  VERIFY-RC=0
+M7 done means — `sh -c './checks/xo7.sh'` → "checks/xo7.sh: v* tags present: v0.1.0 v0.2.0" XO7-RC=0; `./verify.sh` → "verify: OK" VERIFY-RC=0 (xo1–xo6 rc=0 too). README gains the XO-CHIP section (platform, both games' colours and keys, --wav), CHANGELOG ## 0.2.0, chip8-cli+chip8-core version 0.2.0; local tag v0.2.0 sits on 99ac714 (tag==manifest per release.yml; pushing it and the release are a person's act).
