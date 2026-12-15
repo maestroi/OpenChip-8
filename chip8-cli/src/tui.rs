@@ -32,6 +32,14 @@ pub(crate) fn key_index(b: u8) -> Option<usize> {
         b'2' => Some(2),
         b'3' => Some(3),
         b'4' => Some(0xC),
+        // The VIP hex keypad's digit-labelled keys 5..9 index themselves
+        // (programs.json "Key 6 starts it. Keys 5 7 8 9 move" = E/W/A/S/D;
+        // checks/xo4.sh scripts them through --keys).
+        b'5' => Some(5),
+        b'6' => Some(6),
+        b'7' => Some(7),
+        b'8' => Some(8),
+        b'9' => Some(9),
         b'q' => Some(4),
         b'w' => Some(5),
         b'e' => Some(6),
@@ -83,8 +91,9 @@ impl Default for QuitScanner {
     }
 }
 
-/// The four games in roms/, in plan order (M7–M10): titles and platforms for
-/// the list; the how-to keys come from the per-ROM profile (one map).
+/// The games in roms/, in plan order (M7–M10, then Chicken Scratch for M4's
+/// XO-CHIP milestone): titles and platforms for the list; the how-to keys
+/// come from the per-ROM profile (one map).
 struct GameEntry {
     file: &'static str,
     title: &'static str,
@@ -111,6 +120,11 @@ const GAMES: &[GameEntry] = &[
         file: "binding.ch8",
         title: "The Binding of COSMAC",
         platform: "SUPER-CHIP",
+    },
+    GameEntry {
+        file: "chickenScratch.ch8",
+        title: "Chicken Scratch",
+        platform: "XO-CHIP",
     },
 ];
 
@@ -480,6 +494,27 @@ fn render_list(s: &mut String, sel: usize) {
     ));
 }
 
+/// One pixel's terminal colour: the ROM's palette when it has one (both
+/// planes lit = blend, plane 1 = fill, plane 2 = fill 2, blank = background),
+/// else white on black (the pre-M4 look).
+fn pixel_color(p1: bool, p2: bool, colors: Option<profile::Colors>) -> [u8; 3] {
+    match colors {
+        Some(c) => match (p1, p2) {
+            (true, true) => c.blend,
+            (true, false) => c.fill,
+            (false, true) => c.fill2,
+            (false, false) => c.bg,
+        },
+        None => {
+            if p1 || p2 {
+                [255, 255, 255]
+            } else {
+                [0, 0, 0]
+            }
+        }
+    }
+}
+
 fn render_game(s: &mut String, game: &Game, cols: usize, rows: usize) {
     let display = &game.machine.display();
     let w = display.width();
@@ -497,11 +532,34 @@ fn render_game(s: &mut String, game: &Game, cols: usize, rows: usize) {
     let half_rows = h / 2;
     let x0 = (cols - need_cols) / 2;
     let y0 = ((rows - 1) - half_rows) / 2;
+    // 24-bit colour per half-block cell (GOAL line 6): the ROM's palette
+    // when it has one — foreground = the cell's top pixel, background = the
+    // bottom — else white on black; SGR only when the pair changes.
+    let colors = profile::for_rom(&game.name).colors;
     for i in 0..half_rows {
         s.push_str(&format!("\x1b[{};{}H", y0 + i + 1, x0 + 1));
+        let mut prev_fg = [0u8; 3];
+        let mut prev_bg = [0u8; 3];
+        let mut first = true;
         for x in 0..w {
-            let top = display.get(x, i * 2);
-            let bottom = display.get(x, i * 2 + 1);
+            let (p1t, p1b) = (display.get(x, i * 2), display.get(x, i * 2 + 1));
+            let (p2t, p2b) = (
+                display.get_plane(1, x, i * 2),
+                display.get_plane(1, x, i * 2 + 1),
+            );
+            let top = p1t || p2t;
+            let bottom = p1b || p2b;
+            let fg = pixel_color(p1t, p2t, colors);
+            let bg = pixel_color(p1b, p2b, colors);
+            if first || fg != prev_fg || bg != prev_bg {
+                s.push_str(&format!(
+                    "\x1b[38;2;{};{};{}m\x1b[48;2;{};{};{}m",
+                    fg[0], fg[1], fg[2], bg[0], bg[1], bg[2]
+                ));
+                prev_fg = fg;
+                prev_bg = bg;
+                first = false;
+            }
             s.push(match (top, bottom) {
                 (true, true) => '\u{2588}',  // █
                 (true, false) => '\u{2580}', // ▀
@@ -509,7 +567,7 @@ fn render_game(s: &mut String, game: &Game, cols: usize, rows: usize) {
                 (false, false) => ' ',
             });
         }
-        s.push_str("\x1b[K");
+        s.push_str("\x1b[0m\x1b[K");
     }
     let prof = profile::for_rom(&game.name);
     let mut status = format!("{}  |  {}  |  P pause  Esc back/quit", game.name, prof.keys);

@@ -1,6 +1,8 @@
-//! 4K RAM: ROM loaded at 0x200, CHIP-8 font sprites at 0x50.
+//! 64K RAM: ROM loaded at 0x200, CHIP-8 font sprites at 0x50.
+//! XO-CHIP Extended Memory (XO-ChipSpecification.md: "the COSMAC-VIP had a
+//! 16-bit address space") — 64 KB, so the 17 KB chickenScratch.ch8 fits.
 
-pub const RAM_SIZE: usize = 4096;
+pub const RAM_SIZE: usize = 65536;
 pub const FONTSTART: u16 = 0x50;
 pub const ROMSTART: u16 = 0x200;
 
@@ -30,7 +32,7 @@ pub enum RomError {
 }
 
 pub struct Memory {
-    pub data: [u8; RAM_SIZE],
+    pub data: Vec<u8>,
 }
 
 impl Memory {
@@ -38,7 +40,7 @@ impl Memory {
         if rom.len() > RAM_SIZE - ROMSTART as usize {
             return Err(RomError::RomTooLarge);
         }
-        let mut data = [0u8; RAM_SIZE];
+        let mut data = vec![0u8; RAM_SIZE];
         data[ROMSTART as usize..ROMSTART as usize + rom.len()].copy_from_slice(rom);
         data[FONTSTART as usize..FONTSTART as usize + FONT_SET.len()].copy_from_slice(&FONT_SET);
         Ok(Memory { data })

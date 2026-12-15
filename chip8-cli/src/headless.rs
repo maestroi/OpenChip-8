@@ -43,10 +43,16 @@ pub fn run_headless(
         machine.frame(&keys).map_err(|h| format!("halted: {h:?}"))?;
     }
     if let Some(out) = screenshot {
-        let res = if profile.platform == profile::Platform::Xochip {
-            write_ppm_xochip(out, machine.display())
-        } else {
-            write_ppm(out, machine.display())
+        // The ROM's own palette when it has one (programs.json colours —
+        // chickenScratch, and checks/xo4.sh runs it under --platform
+        // xochip, so the palette survives the override); else the platform
+        // default (GOAL line 27's greys for XO-CHIP, white on black).
+        let res = match profile.colors {
+            Some(c) => write_ppm_palette(out, machine.display(), c),
+            None if profile.platform == profile::Platform::Xochip => {
+                write_ppm_xochip(out, machine.display())
+            }
+            None => write_ppm(out, machine.display()),
         };
         res.map_err(|e| format!("cannot write screenshot: {e}"))?;
     }
@@ -110,30 +116,54 @@ fn rom_name(rom: &Path) -> String {
 
 /// PPM (P6, binary) writer: header + one RGB triple per pixel, white on black.
 pub fn write_ppm(path: &Path, display: &chip8_core::Display) -> std::io::Result<()> {
-    write_ppm_colours(path, display, [255, 255, 255], [0, 0, 0])
+    write_ppm_mapped(path, display, &|p1, p2| {
+        if p1 || p2 {
+            [255, 255, 255]
+        } else {
+            [0, 0, 0]
+        }
+    })
 }
 
 /// XO-CHIP screenshot: the GOAL line 27 grey palette for unknown XO-CHIP
-/// ROMs — background black, plane 1 light grey. M1 renders the single
-/// (default, FN01-less) plane; plane 2 dark grey and both-white need M2's
-/// plane selection and are unreachable until then. The exact greys are the
-/// implementation's choice (the spec leaves colours to the implementation).
+/// ROMs — background black, plane 1 light grey, plane 2 dark grey, both
+/// planes white. The exact greys are the implementation's choice (the spec
+/// leaves colours to the implementation).
 pub fn write_ppm_xochip(path: &Path, display: &chip8_core::Display) -> std::io::Result<()> {
-    write_ppm_colours(path, display, [170, 170, 170], [0, 0, 0])
+    write_ppm_mapped(path, display, &|p1, p2| match (p1, p2) {
+        (true, true) => [255, 255, 255],
+        (true, false) => [170, 170, 170],
+        (false, true) => [85, 85, 85],
+        (false, false) => [0, 0, 0],
+    })
 }
 
-fn write_ppm_colours(
+/// A ROM's own palette (programs.json colours): background where both planes
+/// are blank, fill on plane 1, fill 2 on plane 2, blend where both are lit.
+pub fn write_ppm_palette(
     path: &Path,
     display: &chip8_core::Display,
-    on: [u8; 3],
-    off: [u8; 3],
+    c: profile::Colors,
+) -> std::io::Result<()> {
+    write_ppm_mapped(path, display, &|p1, p2| match (p1, p2) {
+        (true, true) => c.blend,
+        (true, false) => c.fill,
+        (false, true) => c.fill2,
+        (false, false) => c.bg,
+    })
+}
+
+fn write_ppm_mapped(
+    path: &Path,
+    display: &chip8_core::Display,
+    colour: &dyn Fn(bool, bool) -> [u8; 3],
 ) -> std::io::Result<()> {
     let mut file = File::create(path)?;
     writeln!(file, "P6\n{} {}\n255", display.width(), display.height())?;
     let mut buf = Vec::with_capacity(display.width() * display.height() * 3);
     for y in 0..display.height() {
         for x in 0..display.width() {
-            let px = if display.get(x, y) { on } else { off };
+            let px = colour(display.get(x, y), display.get_plane(1, x, y));
             buf.extend_from_slice(&px);
         }
     }

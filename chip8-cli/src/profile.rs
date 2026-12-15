@@ -49,6 +49,24 @@ pub struct Profile {
     pub score: Option<ScoreSource>,
     /// Quirk settings for this ROM's machine.
     pub settings: Settings,
+    /// The ROM's rendering palette (programs.json colours); `None` = the
+    /// platform default (white on black; GOAL line 27's greys for unknown
+    /// XO-CHIP ROMs).
+    pub colors: Option<Colors>,
+}
+
+/// A ROM's rendering palette (GOAL line 25 / programs.json: background, the
+/// two plane fills and the both-planes blend).
+#[derive(Debug, Clone, Copy)]
+pub struct Colors {
+    /// Where both planes are blank.
+    pub bg: [u8; 3],
+    /// Plane 1 pixels.
+    pub fill: [u8; 3],
+    /// Plane 2 pixels.
+    pub fill2: [u8; 3],
+    /// Pixels lit on both planes.
+    pub blend: [u8; 3],
 }
 
 impl Profile {
@@ -103,9 +121,11 @@ pub fn platform_settings(platform: Platform) -> Settings {
         // XO-CHIP (GOAL line 23, what 5-quirks.8o expects when `3` is
         // picked): 8XY6/8XYE shift VY into VX; everything else the default
         // quirk set — VF left alone, I advances, sprites do not wait for the
-        // frame, edge sprites wrap, BNNN = NNN + V0.
+        // frame, edge sprites wrap, BNNN = NNN + V0. Plus the 16-bit
+        // addressing the 64 KB Extended Memory needs.
         Platform::Xochip => Settings {
             shift_vy: true,
+            xochip: true,
             ..Settings::default()
         },
     }
@@ -153,6 +173,7 @@ pub fn for_rom(file_name: &str) -> Profile {
                 shift_vy: true,
                 ..Settings::default()
             },
+            colors: None,
         },
         // The keypad test ROM draws its menu in ~420 instructions and then scans
         // keys forever; at the 15/frame default the scan would not start until
@@ -164,6 +185,7 @@ pub fn for_rom(file_name: &str) -> Profile {
             keys: "any key",
             score: None,
             settings: Settings::default(),
+            colors: None,
         },
         // Danm8ku runs at programs.json's tickrate (GOAL.md: "1000
         // instructions per frame"); its main loop scans two 32-slot bullet
@@ -180,6 +202,7 @@ pub fn for_rom(file_name: &str) -> Profile {
                 shift_vy: true,
                 ..Settings::default()
             },
+            colors: None,
         },
         // Super Square (GOAL: SUPER-CHIP, programs.json tickrate 500):
         // "Key 5 starts it. Keys 7 and 9 are your only controls" = W/A/D.
@@ -211,6 +234,7 @@ pub fn for_rom(file_name: &str) -> Profile {
                 shift_vy: true,
                 ..Settings::default()
             },
+            colors: None,
         },
         // The Binding of COSMAC (GOAL.md line 37 / programs.json "binding"):
         // SUPER-CHIP, 1000 instructions per frame, shiftQuirks false = shift
@@ -231,6 +255,27 @@ pub fn for_rom(file_name: &str) -> Profile {
                 sprite16: true,
                 ..Settings::default()
             },
+            colors: None,
+        },
+        // Chicken Scratch (GOAL line 25 / programs.json "chickenScratch"):
+        // XO-CHIP, tickrate 500 instructions per frame, every quirk 0 = the
+        // XO-CHIP behaviour set (platform_settings(Xochip): shift VY into VX,
+        // VF left alone, I advances, no draw wait, wrap, BNNN = NNN + V0,
+        // 16-bit addressing); colours background #D5A08C, fill #7C4300,
+        // fill 2 #FD8100, blend #FD8100. "Key 6 starts it. Keys 5 7 8 9 move
+        // the chicken" = E / W A S D on the COSMAC map.
+        "chickenScratch.ch8" => Profile {
+            platform: Platform::Xochip,
+            instrs_per_frame: 500,
+            keys: "E/6 start, WASD move",
+            score: None,
+            settings: platform_settings(Platform::Xochip),
+            colors: Some(Colors {
+                bg: [0xD5, 0xA0, 0x8C],
+                fill: [0x7C, 0x43, 0x00],
+                fill2: [0xFD, 0x81, 0x00],
+                blend: [0xFD, 0x81, 0x00],
+            }),
         },
         _ => Profile {
             platform: Platform::Chip8,
@@ -238,6 +283,7 @@ pub fn for_rom(file_name: &str) -> Profile {
             keys: "123C/456D/789E/A0BF",
             score: None,
             settings: Settings::default(),
+            colors: None,
         },
     }
 }

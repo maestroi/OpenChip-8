@@ -32,6 +32,12 @@ pub struct Settings {
     /// unsteered play phase ends at frame ~209, before the milestone's 12 s /
     /// 14 s captures; N=5 stretches it to ~1000 frames with opcodes untouched.
     pub timer_div: u32,
+    /// XO-CHIP (Octo's extension set): 16-bit addressing — sprite reads and
+    /// BNNN keep their full 16-bit targets (no `& 0x0FFF` mask) because the
+    /// machine has the 64 KB Extended Memory space (XO-ChipSpecification.md:
+    /// "the COSMAC-VIP had a 16-bit address space"; Octo indexes its 0x10000
+    /// memory directly).
+    pub xochip: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -62,6 +68,9 @@ pub struct Cpu {
     /// `v0 := key` twice; GOAL line 13 "after a hit it waits for a key"). Set
     /// by a finish, consumed by one carry-over, cleared each `Machine::frame`.
     pub fx0a_release: Option<u8>,
+    /// XO-CHIP FN75/FN85 flag registers (V0..VN save/restore; SUPER-CHIP's
+    /// FX75/FX85 are the N = E case).
+    pub flags: [u8; 16],
     pub settings: Settings,
 }
 
@@ -85,7 +94,31 @@ impl Cpu {
             rng: 1,
             fx0a_key: None,
             fx0a_release: None,
+            flags: [0; 16],
             settings: Settings::default(),
+        }
+    }
+
+    /// A taken conditional skip lands past the next instruction — and past
+    /// the whole double-wide F000 when that is what follows (XO-
+    /// ChipSpecification.md: "The conditional skip instructions 0xEN9E,
+    /// 0xENA1, 0x3XNN, 0x4XNN, 0x5XY0 and 0x9XY0 will skip over this
+    /// double-wide instruction, rather than skipping halfway through it";
+    /// Octo: `pc += (op == 0xF000) ? 4 : 2`).
+    fn skip_over(&mut self, mem: &Memory) {
+        let wide = mem.read16(self.pc) == 0xF000;
+        self.pc = self.pc.wrapping_add(if wide { 4 } else { 2 });
+    }
+
+    /// Data/sprite address: the 12-bit mask keeps reads inside the 4 KB
+    /// window on CHIP-8/SUPER-CHIP; XO-CHIP's 64 KB space reads them
+    /// unmasked (Octo indexes `this.m[i + a]` directly).
+    fn wide_addr(&self, offset: u16) -> u16 {
+        let addr = self.i.wrapping_add(offset);
+        if self.settings.xochip {
+            addr
+        } else {
+            addr & 0x0FFF
         }
     }
 
@@ -156,21 +189,46 @@ impl Cpu {
                     }
                     0x3000 => {
                         if self.v[x] == n as u8 {
-                            self.pc = self.pc.wrapping_add(2);
+                            self.skip_over(mem);
                         }
                     }
                     0x4000 => {
                         if self.v[x] != n as u8 {
-                            self.pc = self.pc.wrapping_add(2);
+                            self.skip_over(mem);
                         }
                     }
-                    0x5000 => {
+                    0x5000 => match opcode & 0x000F {
                         // 5XY0: skip if VX == VY; the Y nibble is in the low
                         // byte's high half, so test the low NIBBLE (chip8-doc.md).
-                        if (opcode & 0x000F) == 0 && self.v[x] == self.v[y] {
-                            self.pc = self.pc.wrapping_add(2);
+                        0 => {
+                            if self.v[x] == self.v[y] {
+                                self.skip_over(mem);
+                            }
                         }
-                    }
+                        // XO-CHIP 5XY2 "save vx - vy": an inclusive range of
+                        // registers to memory at I, in the order the register
+                        // arguments are provided (the spec's in-place reversal:
+                        // `load v0 - v3` then `save v3 - v0`); I does not
+                        // postincrement (Octo: dist = |x - y|, writing
+                        // v[x + z] or v[x - z]).
+                        2 => {
+                            let dist = if x >= y { x - y } else { y - x };
+                            for z in 0..=dist {
+                                let src = if x >= y { x - z } else { x + z };
+                                mem.write(self.i.wrapping_add(z as u16), self.v[src]);
+                            }
+                        }
+                        // XO-CHIP 5XY3 "load vx - vy": the same range back
+                        // into registers, I unchanged.
+                        3 => {
+                            let dist = if x >= y { x - y } else { y - x };
+                            for z in 0..=dist {
+                                let dst = if x >= y { x - z } else { x + z };
+                                self.v[dst] = mem.read(self.i.wrapping_add(z as u16));
+                            }
+                        }
+                        _ => {}
+                    },
                     0x6000 => self.v[x] = n as u8,
                     0x7000 => self.v[x] = self.v[x].wrapping_add(n as u8),
                     0x8000 => match opcode & 0x000F {
@@ -239,7 +297,7 @@ impl Cpu {
                     0x9000 => {
                         // 9XY0: skip if VX != VY (low-nibble test, as 5XY0).
                         if (opcode & 0x000F) == 0 && self.v[x] != self.v[y] {
-                            self.pc = self.pc.wrapping_add(2);
+                            self.skip_over(mem);
                         }
                     }
                     0xA000 => self.i = nnn,
@@ -250,6 +308,10 @@ impl Cpu {
                             // 5-quirks' jump test lands B0xE00 (V0=0x98,
                             // VE=0x9C) on 0xE9C, the V5:=1 routine.
                             nnn.wrapping_add(u16::from(self.v[((nnn >> 8) & 0xF) as usize]))
+                        } else if self.settings.xochip {
+                            // XO-CHIP: the 64 KB space needs no 12-bit mask
+                            // (Octo's jump0: pc = nnn + v[0], unmasked).
+                            nnn.wrapping_add(u16::from(self.v[0]))
                         } else {
                             // CHIP-8: PC = NNN + V0 (chip8-doc.md BNNN, GOAL
                             // quirk table); the target's top nibble is 0, so
@@ -278,54 +340,80 @@ impl Cpu {
                         // unless SUPER-CHIP sprite16 is on: chip8-doc.md DXY0 says
                         // "show a 16x16 sprite", stored as 32 bytes, each row a left
                         // byte (cols 0..7) followed by a right byte (cols 8..15).
+                        // XO-CHIP: with plane 3 selected the sprite is 2N bytes — the
+                        // first N to plane 1, the next N to plane 2 (Octo's sprite():
+                        // per selected plane, len bytes each) — and VF is set when a
+                        // pixel of EITHER plane toggles off.
                         let rows = (opcode & 0x000F) as usize;
+                        let (sx, sy) = self.sprite_start(x, y, display);
+                        let wrap = !self.settings.clip;
                         let mut collision = false;
                         if rows == 0 && self.settings.sprite16 {
-                            let mut data = [0u8; 32];
-                            for (row, byte) in data.iter_mut().enumerate() {
-                                *byte = mem.read(self.i.wrapping_add(row as u16) & 0x0FFF);
+                            // 32 bytes per selected plane (16 rows x left+right).
+                            let mut data = [0u8; 64];
+                            let n = 32 * display.selected_layers();
+                            for (k, byte) in data.iter_mut().enumerate().take(n) {
+                                *byte = mem.read(self.wide_addr(k as u16));
                             }
                             // Draw each row as two 8-wide halves from the
                             // sprite's (already start-wrapped) origin; the
                             // right half is an offset, so it must not be
-                            // wrapped a second time — draw_sprite clips it.
-                            let (sx, sy) = self.sprite_start(x, y, display);
-                            for i in 0..16usize {
-                                collision |= display.draw_sprite(
-                                    sx,
-                                    sy + i as u16,
-                                    &data[i * 2..i * 2 + 1],
-                                    !self.settings.clip,
-                                );
-                                collision |= display.draw_sprite(
-                                    sx + 8,
-                                    sy + i as u16,
-                                    &data[i * 2 + 1..i * 2 + 2],
-                                    !self.settings.clip,
-                                );
+                            // wrapped a second time — the draw clips it.
+                            for p in 0..2 {
+                                if !display.plane_selected(p) {
+                                    continue;
+                                }
+                                for i in 0..16usize {
+                                    let base = p * 32 + i * 2;
+                                    collision |= display.draw_sprite_plane(
+                                        p,
+                                        sx,
+                                        sy + i as u16,
+                                        &data[base..base + 1],
+                                        wrap,
+                                    );
+                                    collision |= display.draw_sprite_plane(
+                                        p,
+                                        sx + 8,
+                                        sy + i as u16,
+                                        &data[base + 1..base + 2],
+                                        wrap,
+                                    );
+                                }
                             }
                         } else {
-                            let mut sprite = [0u8; 16];
-                            for (row, byte) in sprite.iter_mut().take(rows).enumerate() {
-                                *byte = mem.read(self.i.wrapping_add(row as u16) & 0x0FFF);
+                            let mut data = [0u8; 30]; // 15 rows x 2 planes max
+                            let n = rows * display.selected_layers();
+                            for (k, byte) in data.iter_mut().enumerate().take(n) {
+                                *byte = mem.read(self.wide_addr(k as u16));
                             }
-                            let (sx, sy) = self.sprite_start(x, y, display);
-                            collision =
-                                display.draw_sprite(sx, sy, &sprite[..rows], !self.settings.clip);
+                            collision = display.draw_sprite(sx, sy, &data, rows, wrap);
                         }
                         self.v[0xF] = collision as u8;
                         self.draw_flag = true;
                     }
                     0xE000 => match n {
                         0x9E if keys[self.v[x] as usize & 0x0F] => {
-                            self.pc = self.pc.wrapping_add(2);
+                            self.skip_over(mem);
                         }
                         0xA1 if !keys[self.v[x] as usize & 0x0F] => {
-                            self.pc = self.pc.wrapping_add(2);
+                            self.skip_over(mem);
                         }
                         _ => {}
                     },
                     0xF000 => match n {
+                        // XO-CHIP F000 "i := long NNNN": a 16-bit address —
+                        // the 12-bit ANNN cannot reach the 64 KB space; the
+                        // operand bytes follow the opcode (Octo:
+                        // `i = (m[pc] << 8 | m[pc+1]) & 0xFFFF; pc += 2`).
+                        0x00 => {
+                            self.i = mem.read16(self.pc);
+                            self.pc = self.pc.wrapping_add(2);
+                        }
+                        // XO-CHIP FN01 "plane n" (0x00F1 + n << 8, Octo:
+                        // `plane = x & 3`): select which drawing planes the
+                        // clear/sprite/scroll instructions act on.
+                        0x01 => display.set_plane((x as u8) & 0x3),
                         0x07 => self.v[x] = self.dt,
                         0x0A => {
                             // Wait for a key, finishing on RELEASE (GOAL line
@@ -384,6 +472,20 @@ impl Cpu {
                             }
                             if !self.settings.load_store_i {
                                 self.i = self.i.wrapping_add(x as u16 + 1);
+                            }
+                        }
+                        // XO-CHIP FN75/FN85 "saveflags vx"/"loadflags vx":
+                        // SUPER-CHIP's FX75/FX85 flag registers generalized
+                        // to V0..VN (XO-ChipSpecification.md; Octo:
+                        // `for z = 0..x: flags[z] = v[z]` / the reverse).
+                        0x75 => {
+                            for reg in 0..=x {
+                                self.flags[reg] = self.v[reg];
+                            }
+                        }
+                        0x85 => {
+                            for reg in 0..=x {
+                                self.v[reg] = self.flags[reg];
                             }
                         }
                         _ => {}
