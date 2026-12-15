@@ -528,11 +528,39 @@ fn pixel_color(p1: bool, p2: bool, colors: Option<profile::Colors>) -> [u8; 3] {
     }
 }
 
+/// One 2x2-pixel cell in the narrow-hires mode: the quadrant-block glyph for
+/// the mask's lit quadrants (bit 3 upper-left, 2 upper-right, 1 lower-left,
+/// 0 lower-right); names verified against Unicode's quadrant chart.
+fn quadrant_glyph(mask: usize) -> char {
+    match mask {
+        0b0000 => ' ',
+        0b1000 => '\u{2598}', // ▘ upper left
+        0b0100 => '\u{259d}', // ▝ upper right
+        0b0010 => '\u{2596}', // ▖ lower left
+        0b0001 => '\u{2597}', // ▗ lower right
+        0b1100 => '\u{2580}', // ▀ upper half
+        0b0011 => '\u{2584}', // ▄ lower half
+        0b1010 => '\u{258c}', // ▌ left half
+        0b0101 => '\u{2590}', // ▐ right half
+        0b1001 => '\u{259a}', // ▚ upper-left + lower-right diagonal
+        0b0110 => '\u{259e}', // ▞ upper-right + lower-left diagonal
+        0b1110 => '\u{259b}', // ▛ all but lower-right
+        0b1101 => '\u{259c}', // ▜ all but lower-left
+        0b1011 => '\u{2599}', // ▙ all but upper-right
+        0b0111 => '\u{259f}', // ▟ all but upper-left
+        _ => '\u{2588}',      // █ full
+    }
+}
+
 fn render_game(s: &mut String, game: &Game, cols: usize, rows: usize) {
     let display = &game.machine.display();
     let w = display.width();
     let h = display.height();
-    let need_cols = w;
+    // A hires (w > 64) picture is w/2 columns wide when each cell carries a
+    // 2x2 pixel block (quadrant glyphs) — the fix item: the old 128-column
+    // demand refused every standard SSH width. Lores (w = 64) keeps its 1:1
+    // width; a hires terminal wide enough for 1:1 stays 1:1.
+    let need_cols = if w > 64 { w / 2 } else { w };
     let need_rows = h / 2 + 1; // half-block rows + the status line
     if cols < need_cols || rows < need_rows {
         let r = rows / 2 + 1;
@@ -545,42 +573,89 @@ fn render_game(s: &mut String, game: &Game, cols: usize, rows: usize) {
     let half_rows = h / 2;
     let x0 = (cols - need_cols) / 2;
     let y0 = ((rows - 1) - half_rows) / 2;
-    // 24-bit colour per half-block cell (GOAL line 6): the ROM's palette
-    // when it has one — foreground = the cell's top pixel, background = the
-    // bottom — else white on black; SGR only when the pair changes.
+    // 24-bit colour per cell (GOAL line 6): the ROM's palette when it has
+    // one, else white on black; SGR only when the colours change.
     let colors = profile::for_rom(&game.name).colors;
-    for i in 0..half_rows {
-        s.push_str(&format!("\x1b[{};{}H", y0 + i + 1, x0 + 1));
-        let mut prev_fg = [0u8; 3];
-        let mut prev_bg = [0u8; 3];
-        let mut first = true;
-        for x in 0..w {
-            let (p1t, p1b) = (display.get(x, i * 2), display.get(x, i * 2 + 1));
-            let (p2t, p2b) = (
-                display.get_plane(1, x, i * 2),
-                display.get_plane(1, x, i * 2 + 1),
-            );
-            let top = p1t || p2t;
-            let bottom = p1b || p2b;
-            let fg = pixel_color(p1t, p2t, colors);
-            let bg = pixel_color(p1b, p2b, colors);
-            if first || fg != prev_fg || bg != prev_bg {
-                s.push_str(&format!(
-                    "\x1b[38;2;{};{};{}m\x1b[48;2;{};{};{}m",
-                    fg[0], fg[1], fg[2], bg[0], bg[1], bg[2]
-                ));
-                prev_fg = fg;
-                prev_bg = bg;
-                first = false;
+    if cols >= w {
+        // 1:1 half-block cells: fg = the cell's top pixel, bg = the bottom.
+        for i in 0..half_rows {
+            s.push_str(&format!("\x1b[{};{}H", y0 + i + 1, x0 + 1));
+            let mut prev_fg = [0u8; 3];
+            let mut prev_bg = [0u8; 3];
+            let mut first = true;
+            for x in 0..w {
+                let (p1t, p1b) = (display.get(x, i * 2), display.get(x, i * 2 + 1));
+                let (p2t, p2b) = (
+                    display.get_plane(1, x, i * 2),
+                    display.get_plane(1, x, i * 2 + 1),
+                );
+                let top = p1t || p2t;
+                let bottom = p1b || p2b;
+                let fg = pixel_color(p1t, p2t, colors);
+                let bg = pixel_color(p1b, p2b, colors);
+                if first || fg != prev_fg || bg != prev_bg {
+                    s.push_str(&format!(
+                        "\x1b[38;2;{};{};{}m\x1b[48;2;{};{};{}m",
+                        fg[0], fg[1], fg[2], bg[0], bg[1], bg[2]
+                    ));
+                    prev_fg = fg;
+                    prev_bg = bg;
+                    first = false;
+                }
+                s.push(match (top, bottom) {
+                    (true, true) => '\u{2588}',  // █
+                    (true, false) => '\u{2580}', // ▀
+                    (false, true) => '\u{2584}', // ▄
+                    (false, false) => ' ',
+                });
             }
-            s.push(match (top, bottom) {
-                (true, true) => '\u{2588}',  // █
-                (true, false) => '\u{2580}', // ▀
-                (false, true) => '\u{2584}', // ▄
-                (false, false) => ' ',
-            });
+            s.push_str("\x1b[0m\x1b[K");
         }
-        s.push_str("\x1b[0m\x1b[K");
+    } else {
+        // Narrow hires: 2x2 pixels per cell as quadrant glyphs. A glyph
+        // carries one foreground colour, so the first lit quadrant's colour
+        // wins (a mixed cell loses the other plane's colour — the best a
+        // two-colour glyph can do); unlit quadrants keep the background.
+        let bg = pixel_color(false, false, colors);
+        for cy in 0..half_rows {
+            s.push_str(&format!("\x1b[{};{}H", y0 + cy + 1, x0 + 1));
+            let mut prev_fg = bg;
+            let mut first = true;
+            for cx in 0..w / 2 {
+                let px = |dx: usize, dy: usize| {
+                    let (x, y) = (cx * 2 + dx, cy * 2 + dy);
+                    let (p1, p2) = (display.get(x, y), display.get_plane(1, x, y));
+                    (p1 || p2, pixel_color(p1, p2, colors))
+                };
+                let (tl, tl_c) = px(0, 0);
+                let (tr, tr_c) = px(1, 0);
+                let (bl, bl_c) = px(0, 1);
+                let (br, br_c) = px(1, 1);
+                let mask =
+                    (tl as usize) << 3 | (tr as usize) << 2 | (bl as usize) << 1 | br as usize;
+                let fg = if tl {
+                    tl_c
+                } else if tr {
+                    tr_c
+                } else if bl {
+                    bl_c
+                } else if br {
+                    br_c
+                } else {
+                    bg
+                };
+                if first || fg != prev_fg {
+                    s.push_str(&format!(
+                        "\x1b[38;2;{};{};{}m\x1b[48;2;{};{};{}m",
+                        fg[0], fg[1], fg[2], bg[0], bg[1], bg[2]
+                    ));
+                    prev_fg = fg;
+                    first = false;
+                }
+                s.push(quadrant_glyph(mask));
+            }
+            s.push_str("\x1b[0m\x1b[K");
+        }
     }
     let prof = profile::for_rom(&game.name);
     let mut status = format!("{}  |  {}  |  P pause  Esc back/quit", game.name, prof.keys);
