@@ -23,3 +23,30 @@ jobs:
 
       - name: ./verify.sh
         run: ./verify.sh
+
+  # The XO-CHIP headless gates of this goal: checks/xo1.sh ... checks/xo7.sh,
+  # one per ACCEPTANCE milestone M1-M7, each exiting 0 exactly when its
+  # milestone is met (checks/README.md). Red-first by design - the harness
+  # landed before the milestones - so this job reports the measured state of
+  # every gate on every push and turns green gate by gate as M1-M7 land;
+  # M7's acceptance is "CI green on push and pull request ... including the
+  # XO-CHIP headless checks". Every gate is run (none skipped), the job fails
+  # if any gate is red.
+  xo-gates:
+    name: XO-CHIP headless checks (checks/xo1.sh ... checks/xo7.sh)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: run every checks/xo gate, fail if any is red
+        run: |
+          rc=0
+          for f in checks/xo?.sh; do
+            echo "== $f =="
+            sh -c "./$f" || rc=1
+          done
+          exit "$rc"
