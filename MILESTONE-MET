@@ -9,7 +9,3 @@ Red re-proved on parent 8be698d (fresh worktree): "M4 not met: .../roms/chickenS
 T=$(mktemp -d) && printf 'wait 8s Chicken Scratch\nkey Down\nkey Down\nkey Down\nkey Down\nkey Enter\nsleep 1\nkey e\nsleep 15\nscreen %s/m.txt\nkey Escape\nsleep 0.5\nkey q\nended 5s\n' "$T" | /home/openloop/.local/bin/openloop play --size 140x45 -- ./target/release/chip8-cli && grep -qE '(█{20,})' "$T/m.txt"
 CHECK-EXIT=0 ("play: 14 steps passed"; m.txt longest █ run = 64 >= 20 — one E at ~1 s reached the maze; red before the fix via chip8-cli/tests/xo4_start_latch.rs on parent code: 16.31 s timeout, title screen, no run >= 20)
 ./verify.sh -> "verify: OK"  VERIFY-EXIT=0
-sh -c './checks/xo5.sh'
-XO5-RC=0 ("colours: ['#121212', '#4B636f']" start + "['#121212', '#4B636f', '#AF2D3d']" play, P6 128 64 both runs, img.py 0/8192 informational)
-cargo test -p chip8-cli --test xo5_skyward -> 4 passed (profile = programs.json skyward options, headless start/play palette legs, TUI list shows Skyward); red on parent: 4 FAILED (ROM missing / default profile / no list entry)
-Red re-proved on parent e62cb38 (fresh worktree): "M5 not met: .../roms/skyward.ch8 is missing" RC=1; ./verify.sh -> "verify: OK" VERIFY-RC=0; xo1-xo4 regression gates rc=0
