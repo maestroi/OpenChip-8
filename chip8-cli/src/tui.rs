@@ -126,6 +126,11 @@ const GAMES: &[GameEntry] = &[
         title: "Chicken Scratch",
         platform: "XO-CHIP",
     },
+    GameEntry {
+        file: "skyward.ch8",
+        title: "Skyward",
+        platform: "XO-CHIP",
+    },
 ];
 
 /// Control/game keys parsed out of raw stdin bytes.

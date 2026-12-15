@@ -142,9 +142,23 @@ pub fn for_rom_override(file_name: &str, platform: Option<Platform>) -> Profile 
         Some(p) => {
             let mut profile = for_rom(file_name);
             let sprite16 = profile.settings.sprite16;
+            // loadStoreQuirks is a per-ROM option the platform table does not
+            // cover for XO-CHIP ROMs (programs.json lists it per-ROM even on
+            // xochip; skyward carries true = FX55/FX65 leave I unchanged), so
+            // under the XO-CHIP override — like sprite16 — it survives: an
+            // explicit `--platform xochip` must not blank a game's I-based
+            // data access. chickenScratch's 0 equals the XO-CHIP default, so
+            // nothing changes there. The chip8/schip tables DO cover the
+            // quirk, so those overrides still take the platform's set.
+            let rom_load_store_i = profile.settings.load_store_i;
             profile.platform = p;
             profile.settings = Settings {
                 sprite16,
+                load_store_i: if p == Platform::Xochip {
+                    rom_load_store_i
+                } else {
+                    platform_settings(p).load_store_i
+                },
                 ..platform_settings(p)
             };
             if p == Platform::Xochip {
@@ -275,6 +289,29 @@ pub fn for_rom(file_name: &str) -> Profile {
                 fill: [0x7C, 0x43, 0x00],
                 fill2: [0xFD, 0x81, 0x00],
                 blend: [0xFD, 0x81, 0x00],
+            }),
+        },
+        // Skyward (M5 / programs.json "skyward"): XO-CHIP, tickrate 1000
+        // instructions per frame, loadStoreQuirks TRUE = FX55/FX65 leave I
+        // unchanged (the one quirk that differs from the XO-CHIP platform
+        // default), every other quirk off (shift VY into VX, VF left alone,
+        // no draw wait, wrap, BNNN = NNN + V0); colours background #121212,
+        // fill #4B636F, fill 2 #AF2D3D, blend #AF2D3D. "Key 1 starts it.
+        // Keys 5 7 8 9 move the climber" = 1 / W A S D on the COSMAC map.
+        "skyward.ch8" => Profile {
+            platform: Platform::Xochip,
+            instrs_per_frame: 1000,
+            keys: "1 start, WASD move",
+            score: None,
+            settings: Settings {
+                load_store_i: true,
+                ..platform_settings(Platform::Xochip)
+            },
+            colors: Some(Colors {
+                bg: [0x12, 0x12, 0x12],
+                fill: [0x4B, 0x63, 0x6F],
+                fill2: [0xAF, 0x2D, 0x3D],
+                blend: [0xAF, 0x2D, 0x3D],
             }),
         },
         _ => Profile {
