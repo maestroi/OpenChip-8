@@ -46,6 +46,31 @@ to CHIP-8 at 15 instructions per frame.
 ROMs ship in `roms/` (provenance and licences in `roms/LICENSES.md`); a missing or
 invalid file prints one error line and exits 1.
 
+## XO-CHIP: the colour games
+
+XO-CHIP is the colour extension of CHIP-8 this emulator also implements: 64 KB of
+memory (16-bit `I`), a second colour plane, scroll-up, `FN01`/`FN75`/`FN85`/`F000`,
+and a pattern-buffer buzzer. Pick it with `--platform xochip` on a direct or
+headless run; the no-args TUI list shows the two XO-CHIP games with their
+platform and how-to-play:
+
+- **Chicken Scratch** (hires, 64x128 px): E/6 start, WASD move (VIP digits
+  `5 7 8 9` also work). Colours: background `#D5A08C` (pinkish), fill `#7C4300`
+  (brown), fill2/blend `#FD8100` (orange).
+- **Skyward** (hires): press 1 to start; A/D move Amy, W jumps (W again in
+  mid-air double-jumps), S throws a spear (up to 3 on screen). Colours:
+  background `#121212`, fill `#4B636F`, fill2/blend `#AF2D3D`.
+
+Colours: XO-CHIP games draw on two colour planes; the headless PPM and the
+TUI's half-blocks are painted with the game's palette (background / fill /
+fill2 / blend), so the picture you see is in colour, not grey.
+
+Headless also takes `--wav PATH`, which writes the buzzer's pattern-buffer
+output as a 16-bit mono WAV at the playback rate `4000·2^((pitch−64)/48)` Hz,
+looping while the sound timer is above zero:
+
+    chip8-cli --headless --frames 300 --wav beep.wav roms/7-beep.ch8
+
 Headless — no terminal needed, writes the final framebuffer as a P6 PPM:
 
     chip8-cli --headless --frames 60 --screenshot out.ppm roms/2-ibm-logo.ch8
