@@ -571,12 +571,18 @@ fn render_game(s: &mut String, game: &Game, cols: usize, rows: usize) {
         return;
     }
     let half_rows = h / 2;
-    let x0 = (cols - need_cols) / 2;
+    // Centre on the width actually drawn: the wide path lays out `w` columns
+    // 1:1, the narrow path `need_cols` (w/2) quadrant cells — centring both on
+    // need_cols put the 1:1 picture at (cols - w/2)/2, off-centre and clipped
+    // off the right edge (the t1-speed red: 150-col pane drew at x0 = 43, not
+    // (150-128)/2 = 11).
+    let wide = cols >= w;
+    let x0 = (cols - if wide { w } else { need_cols }) / 2;
     let y0 = ((rows - 1) - half_rows) / 2;
     // 24-bit colour per cell (GOAL line 6): the ROM's palette when it has
     // one, else white on black; SGR only when the colours change.
     let colors = profile::for_rom(&game.name).colors;
-    if cols >= w {
+    if wide {
         // 1:1 half-block cells: fg = the cell's top pixel, bg = the bottom.
         for i in 0..half_rows {
             s.push_str(&format!("\x1b[{};{}H", y0 + i + 1, x0 + 1));
