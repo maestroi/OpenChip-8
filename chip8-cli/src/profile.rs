@@ -298,10 +298,12 @@ pub fn for_rom(file_name: &str) -> Profile {
         // no draw wait, wrap, BNNN = NNN + V0); colours background #121212,
         // fill #4B636F, fill 2 #AF2D3D, blend #AF2D3D. "Key 1 starts it.
         // Keys 5 7 8 9 move the climber" = 1 / W A S D on the COSMAC map.
+        // The status line spells the start key out ("press 1 to start"):
+        // the title is ROM pixels, so the help line is the ASCII prompt.
         "skyward.ch8" => Profile {
             platform: Platform::Xochip,
             instrs_per_frame: 1000,
-            keys: "1 start, WASD move",
+            keys: "press 1 to start, WASD move",
             score: None,
             settings: Settings {
                 load_store_i: true,

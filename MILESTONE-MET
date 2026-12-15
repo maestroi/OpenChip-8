@@ -1,4 +1,4 @@
-sh -c './checks/xo6.sh'
-checks/xo6.sh: 1756 Hz over 2.117 s of sound (7434 crossings, 56200 Hz rate)
-XO6-RC=0
-./verify.sh -> "verify: OK"  VERIFY-EXIT=0
+printf 'sleep 1.5\nscreen /tmp/opencode/ux80.txt\nkey q\nended\n' | /home/openloop/.local/bin/openloop play --size 80x35 -- ./target/release/chip8-cli roms/skyward.ch8 && grep -q 'press 1' /tmp/opencode/ux80.txt
+play: 4 steps passed
+CHECK-EXIT=0  (ux80.txt line 35: "skyward.ch8  |  press 1 to start, WASD move  |  P pause  Esc back/quit")
+./verify.sh -> "verify: OK"  VERIFY-RC=0
