@@ -127,6 +127,28 @@ impl Display {
         self.pixels = next;
     }
 
+    /// XO-CHIP 00DN: shift the whole screen up by n pixels — the functional
+    /// complement of `scroll_down` (XO-ChipSpecification.md: "scroll-up n
+    /// (0x00DN) scroll the contents of the display up by 0-15 pixels").
+    /// Same no-wrap rule: the bottom n rows become blank and rows past the
+    /// top edge are lost.
+    pub fn scroll_up(&mut self, n: usize) {
+        let (w, h) = (self.width(), self.height());
+        if n == 0 {
+            return;
+        }
+        let mut next = vec![false; w * h];
+        for y in 0..h {
+            let ty = y + n;
+            if ty < h {
+                for x in 0..w {
+                    next[y * w + x] = self.pixels[ty * w + x];
+                }
+            }
+        }
+        self.pixels = next;
+    }
+
     /// SUPER-CHIP 00FB: shift the whole screen right by n pixels; the
     /// left n columns become blank and columns past the right edge are
     /// lost (scrolls never wrap).

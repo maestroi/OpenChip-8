@@ -121,6 +121,10 @@ impl Cpu {
             // 4, 00FC left 4 — never wrapping, blank edge left behind
             // (SuperChip.md); 8-scrolling measures exactly these distances.
             0x00C0..=0x00CF => display.scroll_down((opcode & 0x000F) as usize),
+            // XO-CHIP scroll-up (XO-ChipSpecification.md: "scroll-up n
+            // (0x00DN) scroll the contents of the display up by 0-15
+            // pixels"): the complement of 00CN, same no-wrap rule.
+            0x00D0..=0x00DF => display.scroll_up((opcode & 0x000F) as usize),
             0x00FB => display.scroll_right(4),
             0x00FC => display.scroll_left(4),
             0x00EE => {
