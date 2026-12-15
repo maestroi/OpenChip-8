@@ -60,10 +60,16 @@ every later item is measured from day one.
   the 0x1FF force slot lies outside the ROM file's load range and the CLI has
   no memory-poke flag, so the graphical menu drives the same selections).
   Tolerance 64 differing pixels at PPM resolution against
-  `expected/lores-scrolling.png` / `expected/hires-scrolling.png` — measured
-  fail scale 254/2048 and 332/8192 (arrows outside their boxes on a non-XO
-  platform), so the tolerance keeps a 4–5x margin below any real scrolling
-  failure.
+  `expected/lores-scrolling-xo.png` / `expected/hires-scrolling-xo.png` —
+  measured fail scale 254/2048 and 332/8192 (arrows outside their boxes on a
+  non-XO platform), so the tolerance keeps a 4–5x margin below any real
+  scrolling failure. The `-xo` references were re-recorded 2026-12-15 (M3):
+  the suite publishes no XO scrolling picture, so the cached
+  `lores-scrolling.png`/`hires-scrolling.png` are its SUPER-CHIP pass screens
+  (m6's tolerance-0 gate keeps them); the new ones come from `xo3_ref.py`, an
+  independent simulator first validated by reproducing the suite's published
+  lores-scrolling.png at 0/2048, then rendering the ROM's XO routines (which
+  match this build's output 0/2048 and 0/8192).
 - `xo4.sh` — M4: Chicken Scratch listed as platform XO-CHIP in the ROM list
   (tmux leg) and playing in colour: title screen on the card palette, key 6
   start + keys 5 7 8 9 (programs.json howto) change the screen into the

@@ -1,5 +1,4 @@
-sh -c './checks/xo1.sh'
-checks/xo1.sh: distinct colours: ['#000000', '#AAAAaa']
-XO1-RC=0
+sh -c './checks/xo3.sh'
+XO3-RC=0 (silent on success; pre-fix run failed: 190/2048 lores pixels vs the stale SCHIP reference)
 ./verify.sh -> "verify: OK"  VERIFY-RC=0
-cargo test -p chip8-cli --test xochip_skeleton -> 4 passed (red on the pre-M1 build: "unknown platform \"xochip\"")
+Reference chain: checks/xo3_ref.py reproduces the suite's published lores-scrolling.png 0/2048 (cached goldens confirmed SCHIP screens); its XO screens match this build 0/2048 (lores) + 0/8192 (hires)

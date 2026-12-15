@@ -11,15 +11,21 @@
 #   and option 2 then 2 (hires, the forced value 5's selection). Each pick is
 #   held >=90 frames (the menu's scan loop only starts after the opening draw
 #   and each choice waits for a RELEASE — the m5/m6 timing lesson).
-#   Pass gate: lores screen matches expected/lores-scrolling.png and hires
-#   matches expected/hires-scrolling.png (both cached from REFERENCES.md URLs,
-#   sha256-verified against the live URLs 2026-12-15), tolerance 64 differing
-#   pixels at PPM resolution — measured fail scale 254/2048 (lores) and
-#   332/8192 (hires) when a non-XO platform runs the XO test (arrows outside
-#   their boxes), so 64 keeps a 4-5x margin below any real scrolling failure
-#   while allowing small renderer noise on the pass screen.
-# Red-first: XO-CHIP is not implemented yet, so this exits 1 today and turns
-# green exactly when M3 lands.
+#   Pass gate: lores screen matches expected/lores-scrolling-xo.png and hires
+#   matches expected/hires-scrolling-xo.png, tolerance 64 differing pixels at
+#   PPM resolution — measured fail scale 254/2048 (lores) and 332/8192 (hires)
+#   when a non-XO platform runs the XO test (arrows outside their boxes), so 64
+#   keeps a 4-5x margin below any real scrolling failure while allowing small
+#   renderer noise on the pass screen.
+#   Re-record 2026-12-15 (M3): the previous references were the suite's cached
+#   SUPER-CHIP pass screens (the suite publishes no XO scrolling picture; its
+#   README labels lores-scrolling.png "Result of the scrolling test for lores
+#   SUPER-CHIP"), so no faithful XO run could pass them (measured 190/2048).
+#   The new references come from checks/xo3_ref.py — an independent simulator
+#   (no chip8-core code) that first reproduces the suite's published
+#   lores-scrolling.png at 0/2048, then renders the ROM's XO routines; the
+#   same simulator's XO screens match this build's output 0/2048 (lores) and
+#   0/8192 (hires). Comparison logic and tolerance are unchanged.
 # --keys format: "<frame> <key> press|release" per line (GOAL).
 # Convention: checks/README.md. POSIX sh only (dash). Exits 0 exactly while M3
 # is met; on failure prints one "M3 not met: <reason>" line on stderr, exit 1.
@@ -30,8 +36,8 @@ root=$(pwd)
 
 BIN="$root/target/debug/chip8-cli"
 ROM="$root/roms/8-scrolling.ch8"
-REFL="$root/checks/expected/lores-scrolling.png"
-REFH="$root/checks/expected/hires-scrolling.png"
+REFL="$root/checks/expected/lores-scrolling-xo.png"
+REFH="$root/checks/expected/hires-scrolling-xo.png"
 DIR=$(mktemp -d "${TMPDIR:-/tmp}/checks-xo3-XXXXXX") || exit 1
 
 cleanup() { rm -rf "$DIR"; }
@@ -64,7 +70,7 @@ dims=$(head -c 20 "$DIR/lores.ppm" | sed -n '2p')
 cmp -s "$DIR/lores.ppm" "$DIR/menu.ppm" &&
     fail "lores leg: screen still the menu (options 2/1 did not run the test)"
 out=$(python3 "$root/checks/img.py" "$DIR/lores.ppm" "$REFL" 64 2>&1) ||
-    fail "lores scrolling screen does not match lores-scrolling.png ($out)"
+    fail "lores scrolling screen does not match lores-scrolling-xo.png ($out)"
 
 # XO-CHIP hires leg: menu 2 (XO-CHIP) then 2 (hires).
 printf '10 2 press\n100 2 release\n120 2 press\n210 2 release\n' > "$DIR/hires.keys"
@@ -85,6 +91,6 @@ EOF
 ) || fail "hires screenshot unreadable"
 [ "$lit" -gt 0 ] || fail "hires screen is blank (no arrows/boxes drawn)"
 out=$(python3 "$root/checks/img.py" "$DIR/hires.ppm" "$REFH" 64 2>&1) ||
-    fail "hires scrolling screen does not match hires-scrolling.png ($out)"
+    fail "hires scrolling screen does not match hires-scrolling-xo.png ($out)"
 
 exit 0
