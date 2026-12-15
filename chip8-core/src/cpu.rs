@@ -72,6 +72,13 @@ pub struct Cpu {
     /// FX75/FX85 are the N = E case).
     pub flags: [u8; 16],
     pub settings: Settings,
+    /// Bitmask of keys the key-scan opcodes (EX9E, EXA1, FX0A) read this
+    /// frame — pressed or not. Cleared by `Machine::frame` before the tick;
+    /// the CLI feeds it to `Keys::consume` so a latched press is delivered
+    /// exactly when the ROM scans (see keys.rs).
+    pub key_reads: u16,
+    /// The subset of `key_reads` read as pressed.
+    pub key_reads_pressed: u16,
 }
 
 impl Default for Cpu {
@@ -96,6 +103,8 @@ impl Cpu {
             fx0a_release: None,
             flags: [0; 16],
             settings: Settings::default(),
+            key_reads: 0,
+            key_reads_pressed: 0,
         }
     }
 
@@ -392,15 +401,17 @@ impl Cpu {
                         self.v[0xF] = collision as u8;
                         self.draw_flag = true;
                     }
-                    0xE000 => match n {
-                        0x9E if keys[self.v[x] as usize & 0x0F] => {
+                    0xE000 if n == 0x9E || n == 0xA1 => {
+                        let idx = self.v[x] as usize & 0x0F;
+                        self.key_reads |= 1 << idx;
+                        if keys[idx] {
+                            self.key_reads_pressed |= 1 << idx;
+                        }
+                        if (n == 0x9E && keys[idx]) || (n == 0xA1 && !keys[idx]) {
                             self.skip_over(mem);
                         }
-                        0xA1 if !keys[self.v[x] as usize & 0x0F] => {
-                            self.skip_over(mem);
-                        }
-                        _ => {}
-                    },
+                    }
+                    0xE000 => {}
                     0xF000 => match n {
                         // XO-CHIP F000 "i := long NNNN": a 16-bit address —
                         // the 12-bit ANNN cannot reach the 64 KB space; the
@@ -427,6 +438,14 @@ impl Cpu {
                             // carry-over per release, cleared each frame.
                             match keys.iter().position(|&p| p) {
                                 Some(idx) => {
+                                    // The scan reads the whole keypad: record
+                                    // every held key as read-pressed.
+                                    for (k, &p) in keys.iter().enumerate() {
+                                        if p {
+                                            self.key_reads |= 1 << k;
+                                            self.key_reads_pressed |= 1 << k;
+                                        }
+                                    }
                                     if self.fx0a_key.is_none() {
                                         self.fx0a_key = Some(idx as u8);
                                     }

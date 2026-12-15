@@ -430,10 +430,18 @@ fn run_loop(rom: Option<&std::path::Path>) -> Result<(), String> {
         if let View::Game(game) = &mut view {
             if !game.paused && last_frame.elapsed() >= frame_period {
                 let start_ms = game.start.elapsed().as_millis();
-                let state = game.keys.auto_release(start_ms);
+                let state = game.keys.frame_state(start_ms);
                 game.machine
                     .frame(&state)
                     .map_err(|h| format!("halted: {h:?}"))?;
+                // Deliver latched presses: feed the frame's key-scan
+                // observations back so a tap made before the ROM polls the
+                // keypad (Chicken Scratch's title) is released → pressed →
+                // released exactly when the ROM scans. See keys.rs.
+                game.keys.consume(
+                    game.machine.cpu.key_reads,
+                    game.machine.cpu.key_reads_pressed,
+                );
                 last_frame = Instant::now();
                 dirty = true;
             }

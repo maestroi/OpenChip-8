@@ -51,6 +51,10 @@ impl Machine {
         // finished a wait (cpu.fx0a_release); clear it so a later wait never
         // finishes from a stale release.
         self.cpu.fx0a_release = None;
+        // Key-scan observations are per-frame: the CLI reads them after the
+        // tick and feeds them to Keys::consume (see cpu.key_reads).
+        self.cpu.key_reads = 0;
+        self.cpu.key_reads_pressed = 0;
         for _ in 0..self.tickrate {
             self.cpu.step(&mut self.mem, &mut self.display, keys)?;
             if self.cpu.draw_flag {
