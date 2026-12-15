@@ -1,11 +1,4 @@
-sh -c './checks/xo3.sh'
-XO3-RC=0 (silent on success; pre-fix run failed: 190/2048 lores pixels vs the stale SCHIP reference)
-./verify.sh -> "verify: OK"  VERIFY-RC=0
-Reference chain: checks/xo3_ref.py reproduces the suite's published lores-scrolling.png 0/2048 (cached goldens confirmed SCHIP screens); its XO screens match this build 0/2048 (lores) + 0/8192 (hires)
-sh -c './checks/xo4.sh'
-XO4-RC=0 (title: P6 "128 64", colours ['#7C4300', '#D5A08c'] ⊆ card palette; play: screen differs from title, full game palette bg+fill present; ROM list shows Chicken Scratch + XO-CHIP; img.py 1242/8192 + 738/8192 informational — title-card.png is a 128x96 promo card, not a screen)
-Red re-proved on parent 8be698d (fresh worktree): "M4 not met: .../roms/chickenScratch.ch8 is missing" XO4-RC=1
-./verify.sh -> "verify: OK"  VERIFY-RC=0 (44 test binaries ok; clippy -D warnings clean after the manual_abs_diff fix 89c5ae5)
-T=$(mktemp -d) && printf 'wait 8s Chicken Scratch\nkey Down\nkey Down\nkey Down\nkey Down\nkey Enter\nsleep 1\nkey e\nsleep 15\nscreen %s/m.txt\nkey Escape\nsleep 0.5\nkey q\nended 5s\n' "$T" | /home/openloop/.local/bin/openloop play --size 140x45 -- ./target/release/chip8-cli && grep -qE '(█{20,})' "$T/m.txt"
-CHECK-EXIT=0 ("play: 14 steps passed"; m.txt longest █ run = 64 >= 20 — one E at ~1 s reached the maze; red before the fix via chip8-cli/tests/xo4_start_latch.rs on parent code: 16.31 s timeout, title screen, no run >= 20)
+sh -c './checks/xo6.sh'
+checks/xo6.sh: 1756 Hz over 2.117 s of sound (7434 crossings, 56200 Hz rate)
+XO6-RC=0
 ./verify.sh -> "verify: OK"  VERIFY-EXIT=0
