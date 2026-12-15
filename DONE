@@ -1,0 +1,20 @@
+# DONE — XO-CHIP for chip8-cli (GOAL.md)
+
+Evidence measured 2026-12-15 by the lead on HEAD 252803e; every command run exactly once.
+
+- `./verify.sh` → "verify: OK" rc=0 (fmt + clippy + workspace tests)
+- `sh -c './checks/m1.sh'` … `sh -c './checks/m12.sh'` → m1–m12 all rc=0 (previous goal's product battery; the img.py lines in m5/m6/m9 are the documented informational residuals: 88/2048 platform-dependent schip value column, 998/8192, 4907/8192 square.png-crop structural title)
+- `sh -c './checks/t1.sh'` → "t1 met: captures match GOAL-rate frames 100 -> 160 (diffs 0/0), rate 1.00x >= 0.9" rc=0
+- `sh -c './checks/xo1.sh'` → "checks/xo1.sh: distinct colours: ['#000000', '#AAAAaa']" rc=0 (M1: grey XO-CHIP run, P6 64x32 PPM, bad platform = error + exit 1)
+- `sh -c './checks/xo2.sh'` → rc=0 (M2: 5-quirks option 3, checkmark column 0 diffs vs quirks.png)
+- `sh -c './checks/xo3.sh'` → rc=0 (M3: 8-scrolling XO lores 0/2048 + hires 0/8192 vs the xo3_ref-validated goldens)
+- `sh -c './checks/xo4.sh'` → "checks/xo4.sh: colours: ['#7C4300', '#D5A08c']" rc=0 (M4: Chicken Scratch brown-on-pink palette, E start, WASD)
+- `sh -c './checks/xo5.sh'` → rc=0, "checks/img.py: 0/8192 pixels differ" (M5: Skyward palette ['#121212','#4B636f','#AF2D3d'], 1 start, WASD, double jump)
+- `sh -c './checks/xo6.sh'` → "checks/xo6.sh: 1756 Hz over 2.117 s of sound (7434 crossings, 56200 Hz rate)" rc=0 (M6: spec example pitch 247, pattern 00 00 FF FF x4, within 1% of 1756.25 Hz from `--wav`)
+- `sh -c './checks/xo7.sh'` → "checks/xo7.sh: v* tags present: v0.1.0 v0.2.0" rc=0
+- release-prep: `sh -c 'v=$(grep -m1 "^version" chip8-cli/Cargo.toml | tr -dc "0-9."); grep -q "^## $v" CHANGELOG.md && grep -qi "xo-chip" README.md'` → rc=0 (version 0.2.0 has its CHANGELOG section; README has the XO-CHIP section)
+- TRY-IT gate: `test TRY-IT.md -nt GOAL.md && grep -qi 'xo-chip' TRY-IT.md && grep -qi 'chicken scratch' TRY-IT.md && grep -qi 'skyward' TRY-IT.md && grep -qi -- '--wav' TRY-IT.md && grep -q '1756' TRY-IT.md` → rc=0 (TRY-IT.md 14:21 newer than GOAL.md 00:10; this goal's guide, every command run by its writer on this tree, QA-PASS)
+- W-jump check: `printf 'wait 30s skyward.ch8\nkey 1\nsleep 2\nscreen /tmp/opencode/uxw0.txt\nkey w\nsleep 0.05\nscreen /tmp/opencode/uxw1.txt\nsleep 0.1\nscreen /tmp/opencode/uxw2.txt\nsleep 0.1\nscreen /tmp/opencode/uxw3.txt\n' | /home/openloop/.local/bin/openloop play --size 100x40 -- ./target/release/chip8-cli roms/skyward.ch8 && { ! cmp -s /tmp/opencode/uxw0.txt /tmp/opencode/uxw1.txt || ! cmp -s /tmp/opencode/uxw0.txt /tmp/opencode/uxw2.txt || ! cmp -s /tmp/opencode/uxw0.txt /tmp/opencode/uxw3.txt; }` → "play: 11 steps passed" rc=0
+- `/home/openloop/.local/bin/openloop ci` → "ci: green" rc=0
+
+GOAL.md "Success looks like" 1–6 are all met by these outputs (nothing breaks; test ROMs pass as XO-CHIP; Chicken Scratch and Skyward play in colour; the 1756.25 Hz `--wav` measurement; headless PPM/WAV proof commands). "Done means": CI green, README XO-CHIP section, version 0.2.0 with local tag v0.2.0 prepared. The only open act is the person's v0.2.0 tag push / GitHub Release publish — a person's act, never this repo (standing ruling).
