@@ -1,15 +1,18 @@
 # References
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/programs.json `programs.json` per-game title, how-to (keys), speed (tickrate = instructions per frame), platform and quirk options for br8kout, danm8ku, supersquare and binding.
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/danm8ku/danm8ku.8o `danm8ku.8o` Danm8ku source: keys 5/7/8/9, title and hit waits.
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/supersquare/square.png `square.png` Super Square's correct hires screen.
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/supersquare/supersquare.8o `supersquare.8o` Super Square source: start/restart key 5, steering keys 7/9, hires.
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/binding/title.gif `title.gif` The Binding of COSMAC's title and play screens.
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/binding/binding.8o `binding.8o` Binding of COSMAC source: WASD move, key E fires, game over menu.
-- https://raw.githubusercontent.com/JohnEarnest/Octo/gh-pages/docs/SuperChip.md `SuperChip.md` the SUPER-CHIP instructions (hires, scrolling, 16x16 sprites, big font, flag registers).
-- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/README.md `suite-README.md` what each test ROM checks and its pass screen, including the quirks and scrolling menus.
-- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/src/tests/5-quirks.8o `5-quirks.8o` the expected quirk behaviour per platform (CHIP-8, SUPER-CHIP modern).
-- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/pictures/quirks.png `quirks.png` the quirks test result screen.
-- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/pictures/lores-scrolling.png `lores-scrolling.png` 8-scrolling pass screen (every arrow in its box).
-- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/pictures/ibm-logo.png `ibm-logo.png` IBM logo pass screen.
-- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/pictures/corax+.png `corax+.png` corax+ pass screen.
-- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/pictures/flags.png `flags.png` flags pass screen.
+
+- https://raw.githubusercontent.com/JohnEarnest/Octo/gh-pages/docs/XO-ChipSpecification.md — the XO-CHIP specification: instructions, planes, 64 KB memory, audio pattern buffer and pitch formula (with the 1756.25 Hz example), scroll-up, 16-level stack.
+- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/README.md — test suite: XO-CHIP is option `3` in 5-quirks and options `4`/`5` in 8-scrolling; Octo is the reference for XO-CHIP.
+- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/src/tests/5-quirks.8o — the XO-CHIP expectations per quirk (vF, memory, display wait, clipping, shifting, jumping).
+- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/pictures/quirks.png — the quirks pass screen.
+- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/pictures/lores-scrolling.png — scrolling pass screen, lores.
+- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/pictures/hires-scrolling.png — scrolling pass screen, hires.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/programs.json — per-game metadata: howto, platform, tickrate, quirk options, colours.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/Readme.md — the archive is CC0.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/roms/chickenScratch.ch8 — Chicken Scratch ROM.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/chickenScratch/chicken.8o — its source: E starts (`wait-for-space`), W A S D move, E pecks, Q locates.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/chickenScratch/title-card.png — its title card.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/chickenScratch/gameplay.gif — its gameplay, in colour (128x64).
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/roms/skyward.ch8 — Skyward ROM.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/skyward/readme.md — Skyward's controls (A, D, W double jump, S spear).
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/skyward/skyward.8o — its source: key 1 starts (`f_menu_start_game`), planes, audio.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/skyward/skyward.png — its screenshot.
