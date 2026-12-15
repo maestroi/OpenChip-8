@@ -1,0 +1,118 @@
+//! Headless mode: run N frames, write a PPM screenshot of the framebuffer.
+
+use std::fs::File;
+use std::io::Write;
+use std::path::Path;
+
+use chip8_core::Machine;
+
+use crate::profile;
+use crate::tui::key_index;
+
+/// One scripted key event: (frame, key index, pressed).
+type KeyEvents = Vec<(u32, usize, bool)>;
+
+/// Run `frames` 60 Hz frames of `rom`, optionally scripting keys, writing the
+/// final framebuffer as a PPM. `platform` is the CLI `--platform` override:
+/// it wins over the per-ROM profile default (GOAL line 38).
+pub fn run_headless(
+    rom: &Path,
+    frames: u32,
+    keys_file: Option<&Path>,
+    screenshot: Option<&Path>,
+    platform: Option<profile::Platform>,
+) -> Result<(), String> {
+    let events = match keys_file {
+        Some(p) => parse_keys_script(p)?,
+        None => Vec::new(),
+    };
+    let bytes = std::fs::read(rom).map_err(|e| format!("cannot read {}: {e}", rom.display()))?;
+    let profile = profile::for_rom_override(&rom_name(rom), platform);
+    let mut machine = Machine::new(&bytes, profile.settings())
+        .map_err(|e| format!("bad rom {}: {e:?}", rom.display()))?;
+    machine.set_tickrate(profile.instrs_per_frame);
+    let mut keys = [false; 16];
+    for f in 0..frames {
+        // Events for this frame apply before the frame runs; keys stay held
+        // until their release event (the script is explicit, no auto-release).
+        for &(ef, idx, down) in &events {
+            if ef == f {
+                keys[idx] = down;
+            }
+        }
+        machine.frame(&keys).map_err(|h| format!("halted: {h:?}"))?;
+    }
+    if let Some(out) = screenshot {
+        write_ppm(out, machine.display()).map_err(|e| format!("cannot write screenshot: {e}"))?;
+    }
+    Ok(())
+}
+
+/// Parse a `--keys` script (GOAL: "frame number, keyboard key, press/release"):
+/// one event per line, `<frame> <key> press|release`; blank lines are skipped.
+fn parse_keys_script(path: &Path) -> Result<KeyEvents, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let mut events = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let mut fields = line.split_whitespace();
+        let frame: u32 = fields
+            .next()
+            .and_then(|s| s.parse().ok())
+            .ok_or_else(|| format!("keys line {}: frame number", i + 1))?;
+        let key = fields
+            .next()
+            .ok_or_else(|| format!("keys line {}: keyboard key", i + 1))?;
+        let kb = key.as_bytes();
+        if kb.len() != 1 {
+            return Err(format!(
+                "keys line {}: keyboard key must be one character: {key:?}",
+                i + 1
+            ));
+        }
+        let idx =
+            key_index(kb[0]).ok_or_else(|| format!("keys line {}: unknown key {key:?}", i + 1))?;
+        let action = fields
+            .next()
+            .ok_or_else(|| format!("keys line {}: press or release", i + 1))?;
+        let down = match action {
+            "press" => true,
+            "release" => false,
+            _ => {
+                return Err(format!(
+                    "keys line {}: press or release, got {action:?}",
+                    i + 1
+                ))
+            }
+        };
+        if fields.next().is_some() {
+            return Err(format!("keys line {}: too many fields", i + 1));
+        }
+        events.push((frame, idx, down));
+    }
+    Ok(events)
+}
+
+fn rom_name(rom: &Path) -> String {
+    rom.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// PPM (P6, binary) writer: header + one RGB triple per pixel, white on black.
+pub fn write_ppm(path: &Path, display: &chip8_core::Display) -> std::io::Result<()> {
+    let mut file = File::create(path)?;
+    writeln!(file, "P6\n{} {}\n255", display.width(), display.height())?;
+    let mut buf = Vec::with_capacity(display.width() * display.height() * 3);
+    for y in 0..display.height() {
+        for x in 0..display.width() {
+            let v = if display.get(x, y) { 255 } else { 0 };
+            buf.extend_from_slice(&[v, v, v]);
+        }
+    }
+    file.write_all(&buf)
+}

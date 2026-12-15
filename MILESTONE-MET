@@ -1,0 +1,5 @@
+check: /home/openloop/.local/bin/openloop gate
+$ /home/openloop/.local/bin/openloop gate
+gate: every acceptance check passes
+GATE-RC=0 (6m36s, real check runs, not cache)
+supporting: sh -c './checks/t1.sh' -> "t1 met: captures match GOAL-rate frames 100 -> 160 (diffs 0/0), rate 1.00x >= 0.9" RC=0; ./verify.sh -> "verify: OK" RC=0
