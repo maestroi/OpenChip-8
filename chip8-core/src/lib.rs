@@ -12,3 +12,4 @@ pub use cpu::{Halt, Settings};
 pub use display::{Display, Resolution};
 pub use machine::Machine;
 pub use memory::RomError;
+pub use memory::{FONTSTART as FONT_BASE, FONT_SET as FONT};

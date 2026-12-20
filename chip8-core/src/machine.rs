@@ -45,6 +45,11 @@ impl Machine {
         &self.display
     }
 
+    /// Mutable display access for fine-grained stepping and debugger restore.
+    pub fn display_mut(&mut self) -> &mut Display {
+        &mut self.display
+    }
+
     /// One 60 Hz frame: `tickrate` instructions; the delay timer ticks once
     /// per frame, or once every `settings.timer_div` frames (play-phase
     /// pacing, see the tick below).
