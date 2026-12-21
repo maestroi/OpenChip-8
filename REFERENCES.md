@@ -1,18 +1,20 @@
 # References
 
-- https://raw.githubusercontent.com/JohnEarnest/Octo/gh-pages/docs/XO-ChipSpecification.md — the XO-CHIP specification: instructions, planes, 64 KB memory, audio pattern buffer and pitch formula (with the 1756.25 Hz example), scroll-up, 16-level stack.
-- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/README.md — test suite: XO-CHIP is option `3` in 5-quirks and options `4`/`5` in 8-scrolling; Octo is the reference for XO-CHIP.
-- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/src/tests/5-quirks.8o — the XO-CHIP expectations per quirk (vF, memory, display wait, clipping, shifting, jumping).
-- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/pictures/quirks.png — the quirks pass screen.
-- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/pictures/lores-scrolling.png — scrolling pass screen, lores.
-- https://raw.githubusercontent.com/Timendus/chip8-test-suite/main/pictures/hires-scrolling.png — scrolling pass screen, hires.
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/programs.json — per-game metadata: howto, platform, tickrate, quirk options, colours.
+- https://raw.githubusercontent.com/chip-8/chip-8-database/6952c3f7441c8dbbdb3cd6e2383a1f4a85cd57cc/README.md — how to look a ROM up: SHA-1 → index → program → ROM object → platform and quirks; the platforms list is most-desired first.
+- https://raw.githubusercontent.com/chip-8/chip-8-database/6952c3f7441c8dbbdb3cd6e2383a1f4a85cd57cc/database/sha1-hashes.json — SHA-1 to program index.
+- https://raw.githubusercontent.com/chip-8/chip-8-database/6952c3f7441c8dbbdb3cd6e2383a1f4a85cd57cc/database/programs.json — programs and their ROMs: title, authors, release, platforms, quirkyPlatforms, tickrate, colors, keys.
+- https://raw.githubusercontent.com/chip-8/chip-8-database/6952c3f7441c8dbbdb3cd6e2383a1f4a85cd57cc/database/platforms.json — each platform's settings and default tickrate.
+- https://raw.githubusercontent.com/chip-8/chip-8-database/6952c3f7441c8dbbdb3cd6e2383a1f4a85cd57cc/database/quirks.json — what each setting does when true and when false.
+- https://raw.githubusercontent.com/chip-8/chip-8-database/6952c3f7441c8dbbdb3cd6e2383a1f4a85cd57cc/schemas/programs.json — field meanings: colors.pixels order, keys (16 added = second keypad), quirkyPlatforms.
+- https://raw.githubusercontent.com/chip-8/chip-8-database/6952c3f7441c8dbbdb3cd6e2383a1f4a85cd57cc/LICENSE — MIT (the program descriptions are the original authors').
+- https://raw.githubusercontent.com/JohnEarnest/Octo/gh-pages/docs/Manual.md — Octo's syntax for every instruction (for the disassembly) and its debugger keys i, o, u, l.
 - https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/Readme.md — the archive is CC0.
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/roms/chickenScratch.ch8 — Chicken Scratch ROM.
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/chickenScratch/chicken.8o — its source: E starts (`wait-for-space`), W A S D move, E pecks, Q locates.
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/chickenScratch/title-card.png — its title card.
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/chickenScratch/gameplay.gif — its gameplay, in colour (128x64).
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/roms/skyward.ch8 — Skyward ROM.
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/skyward/readme.md — Skyward's controls (A, D, W double jump, S spear).
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/skyward/skyward.8o — its source: key 1 starts (`f_menu_start_game`), planes, audio.
-- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/skyward/skyward.png — its screenshot.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/roms/snake.ch8 — Snake ROM (in the database as superchip).
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/snake/snake.8o — its source: how it starts and steers.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/snake/snake.gif — what Snake looks like.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/roms/outlaw.ch8 — Outlaw ROM (in the database as modernChip8).
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/outlaw/outlaw.8o — its source header: ASWD move, E fires.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/outlaw/outlaw.gif — what Outlaw looks like.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/roms/superneatboy.ch8 — Super NeatBoy ROM (in the database as xochip, wrap false).
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/superneatboy/superneatboy.8o — its source header: A/D move, E jumps.
+- https://raw.githubusercontent.com/JohnEarnest/chip8Archive/master/src/superneatboy/superneatboy.gif — what Super NeatBoy looks like.
